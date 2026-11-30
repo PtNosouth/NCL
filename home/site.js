@@ -333,9 +333,15 @@
     project: function (data) { renderFooter(data) },
   }
 
+  /* the page script is loaded from here, so it has to carry the same cache stamp as
+     this file — without it the browser keeps an old collection.js forever, because the
+     stamped URLs are served as immutable */
+  var SELF_SRC = (document.currentScript && document.currentScript.src) || ''
+  var STAMP = (/[?&]v=([0-9A-Za-z]+)/.exec(SELF_SRC) || [])[1] || ''
+
   function loadScript(src, done) {
     var s = document.createElement('script')
-    s.src = src
+    s.src = STAMP && src.indexOf('?') < 0 ? src + '?v=' + STAMP : src
     s.onload = done || function () {}
     s.onerror = function () { console.warn('failed to load', src) }
     document.body.appendChild(s)

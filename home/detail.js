@@ -11,6 +11,15 @@
   var main = document.getElementById('dp')
   if (!main) return
 
+  var ICONS = {
+    facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.2 8.1h2.3V4.9c-.4-.06-1.5-.17-2.8-.17-2.8 0-4.6 1.6-4.6 4.6v2.6H6.5v3.6h2.6V23h3.7v-7.4h2.7l.4-3.6h-3.1V9.4c0-1 .3-1.3 1.4-1.3Z"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.6a8.4 8.4 0 0 1-12.4 7.4L3.5 20.4l1.4-4.5A8.4 8.4 0 1 1 20.5 11.6Z"/><path d="M9.2 8.4c.2-.4.4-.4.7-.4h.5c.2 0 .3.1.5.4l.7 1.6c.1.2 0 .4-.1.6l-.5.6c-.1.2-.1.3 0 .5.3.6.9 1.3 1.6 1.7.2.1.4.1.5 0l.6-.6c.2-.2.4-.2.6-.1l1.6.8c.2.1.3.3.3.5 0 .8-.6 1.6-1.3 1.8-.7.2-1.6.1-2.9-.5-1.7-.8-3-2.2-3.6-3.6-.5-1.2-.5-2.3 0-3.1Z"/></svg>',
+    instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.2" cy="6.9" r="1.1" fill="currentColor" stroke="none"/></svg>',
+    douyin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.4 3.4c.5 1.9 1.9 3.3 3.9 3.5v3.4c-1.4 0-2.7-.4-3.9-1.2v6.5c0 3.3-2.4 5.2-5.1 5.2-2.9 0-5.1-2-5.1-4.8 0-2.9 2.2-5 5.1-5 .4 0 .8 0 1.2.1v3.5c-.4-.1-.8-.2-1.2-.2-1.1 0-1.9.7-1.9 1.6 0 1 .8 1.7 1.9 1.7 1.2 0 1.9-.8 1.9-2.1V3.4h3.2Z" fill="currentColor" stroke="none"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.8 7 8.2 6 8.2-6"/></svg>',
+    link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1"/></svg>',
+  }
+
   var COPY = {
     product: {
       back: { href: 'collection.html', label: 'The collection' },
@@ -45,6 +54,43 @@
       if (tries++ > 60) return done(null)
       setTimeout(poll, 50)
     })()
+  }
+
+  /* the contact list in the enquiry card comes from the footer, so there is one place to
+     edit it (页脚 → Connect with us in the admin) */
+  function contacts(data) {
+    var rows = []
+    var seen = {}
+    var host = function (href) {
+      try { return new URL(href, location.href).host.replace(/^www\./, '') } catch (e) { return '' }
+    }
+    var add = function (row) {
+      if (!row.href || seen[row.href]) return
+      seen[row.href] = true
+      rows.push(row)
+    }
+    ;((data.footer && data.footer.columns) || []).forEach(function (col) {
+      ;(col.socials || []).forEach(function (s) {
+        add({
+          icon: ICONS[s.kind] || ICONS.link,
+          name: s.name || s.aria || host(s.href),
+          detail: host(s.href),
+          href: s.href,
+          external: true,
+        })
+      })
+      ;(col.links || []).forEach(function (l) {
+        if (!/^mailto:/i.test(l.href || '')) return
+        add({
+          icon: ICONS.mail,
+          name: l.label || 'Email us',
+          detail: String(l.href).replace(/^mailto:/i, '').split('?')[0],
+          href: l.href,
+          external: false,
+        })
+      })
+    })
+    return rows
   }
 
   function groupTags(data, ids) {
@@ -113,13 +159,70 @@
         '<p class="dp-note">' + esc(view.note) + '</p>' +
         (view.tags ? '<div class="dp-tags">' + view.tags + '</div>' : '') +
         '<div class="dp-actions">' +
-          '<a class="cta" href="' + esc(view.cta) + '"><span>' + esc(COPY.enquiry) + '</span>' +
-          '<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5"/></svg></a>' +
+          '<button class="cta" type="button" id="dp-enquire"><span>' + esc(COPY.enquiry) + '</span>' +
+          '<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5"/></svg></button>' +
         '</div>' +
       '</div>'
     document.title = view.docTitle
+    bindContacts(view)
     var meta = document.querySelector('meta[name="description"]')
     if (meta) meta.setAttribute('content', view.title + ' — ' + (view.spec || '') + '. NCL 新构思, made to order in Guangdong.')
+  }
+
+  var lastFocus = null
+
+  function closeCard() {
+    var card = document.getElementById('dp-contact')
+    if (!card || card.hidden) return
+    card.hidden = true
+    document.documentElement.classList.remove('dp-card-open')
+    if (lastFocus && lastFocus.focus) lastFocus.focus()
+  }
+
+  function bindContacts(view) {
+    var button = document.getElementById('dp-enquire')
+    if (!button) return
+    var rows = contacts(window.NCL_SITE_DATA)
+    var list = rows.length
+      ? rows.map(function (r) {
+          return '<li><a href="' + esc(r.href) + '"' + (r.external ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' +
+            '<i aria-hidden="true">' + r.icon + '</i>' +
+            '<b>' + esc(r.name) + '</b><span>' + esc(r.detail) + '</span></a></li>'
+        }).join('')
+      : '<li class="dp-contact-empty">The contact list is empty — add one under 页脚 → Connect with us.</li>'
+
+    var card = document.createElement('div')
+    card.className = 'dp-contact'
+    card.id = 'dp-contact'
+    card.hidden = true
+    card.innerHTML =
+      '<div class="dp-contact-scrim" data-close></div>' +
+      '<div class="dp-contact-card" role="dialog" aria-modal="true" aria-labelledby="dp-contact-title">' +
+        '<div class="dp-contact-head">' +
+          '<div>' +
+            '<p class="dp-contact-sub">' + esc(view.title) + '</p>' +
+            '<h2 id="dp-contact-title">' + esc(COPY.enquiry) + '</h2>' +
+          '</div>' +
+          '<button class="dp-contact-x" type="button" data-close aria-label="Close">×</button>' +
+        '</div>' +
+        '<ul class="dp-contact-list">' + list + '</ul>' +
+      '</div>'
+    document.body.appendChild(card)
+
+    button.setAttribute('aria-haspopup', 'dialog')
+    button.addEventListener('click', function () {
+      lastFocus = button
+      card.hidden = false
+      document.documentElement.classList.add('dp-card-open')
+      var first = card.querySelector('.dp-contact-list a, .dp-contact-x')
+      if (first) first.focus()
+    })
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]')) closeCard()
+    })
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeCard()
+    })
   }
 
   function missing() {

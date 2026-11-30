@@ -111,21 +111,37 @@ body.catalogue{
 
 /* ── body: rail + one family ────────────────────────────── */
 .col-body{
-  display:grid; grid-template-columns:clamp(190px,17vw,260px) 1fr;
-  gap:clamp(24px,3.4vw,58px);
-  padding:clamp(30px,5vh,60px) var(--pad) clamp(40px,7vh,90px);
-  align-items:start;
+  display:block;
+  padding:0 var(--pad) clamp(40px,7vh,90px);
 }
-.col-rail{position:sticky; top:calc(var(--nav-h) + 24px)}
+/* the families float above the grid: one sticky bar, the plates scroll under it */
+.col-rail{
+  position:sticky; top:var(--nav-h); z-index:20;
+  margin:0 calc(-1 * var(--pad));
+  padding:11px var(--pad) 9px;
+  display:flex; align-items:center; gap:clamp(14px,2vw,30px);
+  background:linear-gradient(to bottom, rgba(10,9,8,.97), rgba(10,9,8,.88));
+  backdrop-filter:blur(14px) saturate(.9);
+  -webkit-backdrop-filter:blur(14px) saturate(.9);
+  border-bottom:1px solid var(--rule);
+}
 .col-rail-kicker{margin:0 0 clamp(12px,2vh,20px); color:var(--ink-3)}
-.col-rail-links{display:grid; gap:2px}
+/* when the bar retreats on scroll the families take the top edge */
+body.nav-away .col-rail{top:0}
+
+.col-rail-links{
+  display:flex; align-items:center; gap:clamp(16px,2.2vw,34px);
+  flex:1 1 auto; min-width:0;
+  overflow-x:auto; scrollbar-width:none;
+}
+.col-rail-links::-webkit-scrollbar{display:none}
 .col-rail-links a{
-  display:flex; align-items:baseline; justify-content:space-between; gap:10px;
-  padding:11px 0;
-  border-top:1px solid var(--rule);
+  display:inline-flex; align-items:baseline; gap:9px;
+  padding:8px 0 7px;
+  border:0; border-bottom:1px solid transparent;
   font-size:clamp(10px,.82vw,11.5px); letter-spacing:.2em; text-transform:uppercase;
-  color:var(--ink-3);
-  transition:color .4s var(--ease),text-shadow .4s var(--ease),padding .4s var(--ease);
+  color:var(--ink-3); white-space:nowrap;
+  transition:color .4s var(--ease),border-color .4s var(--ease);
 }
 .col-rail-links a:last-child{border-bottom:1px solid var(--rule)}
 .col-rail-links a i{
@@ -133,16 +149,14 @@ body.catalogue{
   color:rgba(199,163,102,.7);
 }
 .col-rail-links a:hover,.col-rail-links a:focus-visible{color:var(--ink); text-shadow:var(--glow)}
-.col-rail-links a.is-on{color:var(--ink); padding-left:10px}
+.col-rail-links a.is-on{color:var(--ink); border-bottom-color:var(--gilt)}
 .col-rail-links a.is-on::before{
   content:""; position:absolute; left:0; width:2px; height:1.1em;
   margin-left:0; margin-top:.15em; background:var(--gilt);
 }
 .col-rail-links a{position:relative}
-.col-rail-note{
-  margin:clamp(16px,3vh,26px) 0 0; max-width:26ch;
-  font-size:12px; line-height:1.7; color:var(--ink-3);
-}
+/* the note already sits in each family's own header, the bar stays one line */
+.col-rail-note{display:none}
 
 /* ── the families ───────────────────────────────────────── */
 .col-main{min-width:0}
@@ -162,10 +176,12 @@ body.catalogue{
 .col-family-note{max-width:40ch; font-size:clamp(12px,1vw,13.5px); line-height:1.7;
   color:var(--ink-2); margin:0}
 
+/* three plates to a row, as asked: big enough to read a model number at a glance */
 .col-grid{
   display:grid;
-  grid-template-columns:repeat(auto-fill,minmax(clamp(190px,19vw,270px),1fr));
-  gap:clamp(14px,1.6vw,24px) clamp(12px,1.4vw,20px);
+  grid-template-columns:repeat(3, minmax(0, 1fr));
+  gap:clamp(20px,2vw,34px) clamp(14px,1.6vw,24px);
+  padding-top:clamp(18px,3vh,34px);
 }
 
 /* ── a plate ────────────────────────────────────────────── */
@@ -296,26 +312,9 @@ body.catalogue{
   .detail-copy{border-left:0; border-top:1px solid rgba(239,232,219,.1)}
 }
 @media (max-width:900px){
-  /* minmax(0,1fr), not 1fr: a plain `1fr` still takes the widest item's min-content as
-     its floor, and the family row (five links in a row) is far wider than a phone --
-     that pushed the plate grid, and its second column, off screen */
-  .col-body{grid-template-columns:minmax(0,1fr); gap:clamp(16px,3vh,26px)}
-  .col-rail{position:static; min-width:0}
-  .col-rail-links{min-width:0}
-  .col-rail-links{
-    display:flex; gap:20px; overflow-x:auto; scrollbar-width:none;
-    padding-bottom:8px; border-bottom:1px solid var(--rule);
-  }
-  .col-rail-links::-webkit-scrollbar{display:none}
-  .col-rail-links a{border-top:0; border-bottom:0; padding:8px 0; flex:none}
-  .col-rail-links a:last-child{border-bottom:0}
-  .col-rail-links a.is-on{padding-left:0}
-  .col-rail-links a.is-on::before{display:none}
-  .col-rail-links a.is-on{color:var(--accent); box-shadow:inset 0 -1px 0 var(--accent)}
-  .col-rail-note{margin-top:12px; max-width:none}
-  .col-grid{grid-template-columns:repeat(2,1fr); gap:12px 10px}
-  .plate-model{font-size:9.5px}
-  .plate-spec{font-size:9px}
+  .col-grid{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .col-rail{padding-top:9px; padding-bottom:8px}
+  .col-rail-links{gap:18px}
 }
 @media (max-width:520px){
   .col-hero{min-height:76svh}

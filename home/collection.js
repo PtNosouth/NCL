@@ -19,31 +19,68 @@
   });
 
   function cols() {
-    return window.innerWidth <= 900 ? 2 : Math.max(2, Math.floor((window.innerWidth - 260) / 220));
+    /* the grid is three across on desktop, two on phones */
+    return window.innerWidth <= 900 ? 2 : 3;
   }
 
-  /* ── the reveal: plates rise in column order ─────────────────────── */
-  function reveal(family) {
-    var plates = [].slice.call(family.querySelectorAll('.plate'));
-    if (!plates.length) return;
-    var per = cols();
-    if (reduce.matches || !('IntersectionObserver' in window)) {
-      plates.forEach(function (p) { p.classList.add('in'); });
-      return;
-    }
-    plates.forEach(function (p) { p.classList.remove('in'); });
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) {
-        if (!e.isIntersecting) return;
-        var el = e.target;
-        var i = parseInt(el.dataset.i, 10) || 0;
-        el.style.setProperty('--d', (i % per) * 65 + 'ms');
-        el.classList.add('in');
-        io.unobserve(el);
-      });
-    }, { rootMargin: '0px 0px -5% 0px', threshold: 0.06 });
-    plates.forEach(function (p) { io.observe(p); });
+  /* ── the reveal: plates rise in column order ──────────────────────────── */
+  function inView(el, margin) {
+    var box = el.getBoundingClientRect()
+    var pad = margin || 0
+    return box.top < window.innerHeight + pad && box.bottom > -pad
   }
+
+  function markIn(el) {
+    if (el.classList.contains('in')) return
+    var i = parseInt(el.dataset.i, 10) || 0
+    el.style.setProperty('--d', (i % cols()) * 65 + 'ms')
+    el.classList.add('in')
+  }
+
+  function reveal(family) {
+    var plates = [].slice.call(family.querySelectorAll('.plate'))
+    if (!plates.length) return
+    plates.forEach(function (p) { p.classList.remove('in') })
+
+    if (reduce.matches || !('IntersectionObserver' in window)) {
+      plates.forEach(markIn)
+      return
+    }
+
+    /* whatever is already on screen appears immediately: an observer that is slow to
+       fire (or never fires, which has happened on a restored page) must not leave the
+       grid blank */
+    plates.forEach(function (p) { if (inView(p, 60)) markIn(p) })
+
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return
+        markIn(entry.target)
+        io.unobserve(entry.target)
+      })
+    }, { rootMargin: '0px 0px -5% 0px', threshold: 0.06 })
+    plates.forEach(function (p) {
+      if (!p.classList.contains('in')) io.observe(p)
+    })
+  }
+
+  /* the safety net: after any scroll the plates on screen are revealed, observer or not */
+  var ticking = false
+  function sweep() {
+    if (ticking) return
+    ticking = true
+    window.requestAnimationFrame(function () {
+      ticking = false
+      var family = families.filter(function (f) { return f.dataset.family === current })[0]
+      if (!family) return
+      ;[].forEach.call(family.querySelectorAll('.plate:not(.in)'), function (p) {
+        if (inView(p, 60)) markIn(p)
+      })
+    })
+  }
+  window.addEventListener('scroll', sweep, { passive: true })
+  window.addEventListener('resize', sweep, { passive: true })
+  document.addEventListener('ncl:revive', sweep)
 
   /* ── switching families ─────────────────────────────────────────── */
   function show(name, opts) {
