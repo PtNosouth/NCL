@@ -1,7 +1,7 @@
 /* Content from the API, painted into the pages that were built for it.
  *
  * The mark-up keeps its original class names, so every behaviour script
- * (collection.js / main.js / achievements.js) still finds exactly the DOM it expects --
+ * (collection.js / main.js) still finds exactly the DOM it expects --
  * they simply run *after* this file has replaced the dynamic regions. If the request
  * fails the page keeps the static content it shipped with, so the site never blanks.
  *
@@ -11,7 +11,7 @@
   'use strict'
 
   var page = document.body.getAttribute('data-page') || 'index'
-  var PAGES = { index: 'main.js', collection: 'collection.js', achievements: 'achievements.js' }
+  var PAGES = { index: 'main.js', collection: 'collection.js' }
 
   var el = function (tag, attrs) {
     var node = document.createElement(tag)
@@ -75,8 +75,23 @@
     for (var i = stage.children.length - 1; i >= 0; i--) {
       if (stage.children[i].classList && stage.children[i].classList.contains('sheet')) stage.removeChild(stage.children[i])
     }
+    if (stage.dataset.linked !== '1') {
+      stage.dataset.linked = '1'
+      stage.addEventListener('click', function (e) {
+        var sheet = e.target.closest ? e.target.closest('.sheet') : null
+        if (!sheet || !sheet.dataset.id) return
+        /* ignore the tail of a drag */
+        if (Math.abs(window.scrollY - (stage.__clickY || 0)) > 8) return
+        window.location.href = 'project.html?id=' + encodeURIComponent(sheet.dataset.id)
+      })
+      stage.addEventListener('pointerdown', function () { stage.__clickY = window.scrollY })
+    }
+
     data.projects.forEach(function (p, i) {
-      var fig = el('figure', { class: 'sheet', 'data-i': String(i) })
+      var fig = el('figure', {
+        class: 'sheet', 'data-i': String(i), 'data-id': p.id,
+        title: p.name ? 'Open ' + p.name : 'Open this project',
+      })
       var img = el('img', {
         src: p.image, alt: p.alt || '', width: '1400', height: '1750',
         /* only the card that is on screen at first paint is eager */
@@ -111,6 +126,21 @@
       })
     }
 
+    /* the hero was written for the first catalogue: keep its numbers true */
+    var stats = document.querySelectorAll('.col-hero-meta b')
+    if (stats.length >= 2) {
+      stats[0].textContent = String(data.products.length)
+      stats[1].textContent = String(data.groups.length)
+    }
+    var sub = document.querySelector('.col-hero-sub')
+    if (sub) {
+      var words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+      var fam = words[data.groups.length] ? words[data.groups.length] : String(data.groups.length)
+      sub.innerHTML = sub.innerHTML
+        .replace(/\b(?:five|six|seven|eight|nine|ten|\d+)\s+families/gi, fam + ' families')
+        .replace(/\b\d+\s+plates\b/gi, data.products.length + ' plates')
+    }
+
     main.innerHTML = ''
     data.groups.forEach(function (g, i) {
       var items = byGroup[g.id] || []
@@ -134,17 +164,18 @@
 
       var grid = el('div', { class: 'col-grid' })
       items.forEach(function (p, idx) {
-        var btn = el('button', {
-          class: 'plate rev', type: 'button', 'data-i': String(idx),
+        /* every plate is a page of its own: product.html?id=<id> */
+        var link = el('a', {
+          class: 'plate rev', href: 'product.html?id=' + encodeURIComponent(p.id), 'data-i': String(idx),
           'data-family': g.title, 'data-model': p.model, 'data-spec': p.spec,
           'data-img': p.image, 'aria-label': p.alt || (g.title + ' ' + p.model + ' ' + p.spec),
         })
-        btn.innerHTML =
+        link.innerHTML =
           '<span class="plate-media"><img src="' + esc(p.image) + '" alt="' + esc(p.alt || '') +
           '" width="900" height="1125" loading="lazy" decoding="async"></span>' +
           '<span class="plate-cap"><span class="plate-model">' + esc(p.model) + '</span>' +
           '<span class="plate-spec">' + esc(p.spec) + '</span></span>'
-        grid.appendChild(btn)
+        grid.appendChild(link)
       })
       sec.appendChild(grid)
       main.appendChild(sec)
@@ -295,29 +326,11 @@
     }
   }
   /* ── the patent wall ─────────────────────────────────────────────────── */
-  function renderPatents(data) {
-    if (!data.patents || !data.patents.length) return
-    var cols = [].slice.call(document.querySelectorAll('.ach-col'))
-    if (!cols.length) return
-    cols.forEach(function (c) { var run = c.querySelector('.ach-colrun'); if (run) run.innerHTML = '' })
-
-    data.patents.forEach(function (d, i) {
-      var col = cols[i % cols.length]
-      var run = col.querySelector('.ach-colrun') || col
-      var fig = el('figure', { class: 'ach-item ach-item--certificate' })
-      fig.innerHTML =
-        '<span class="ach-skel" aria-hidden="true"></span>' +
-        '<img src="' + esc(d.image) + '" alt="' + esc(d.alt || '') + '" loading="lazy" decoding="async">' +
-        '<figcaption><span class="ach-title">' + esc(d.title || '') + '</span>' +
-        '<span class="ach-meta">' + esc(d.meta || '') + '</span></figcaption>'
-      run.appendChild(fig)
-    })
-  }
-
   var RENDER = {
     index: function (data) { renderCover(data); renderProjects(data); renderCraft(data); renderFooter(data) },
     collection: function (data) { renderProducts(data); renderFooter(data) },
-    achievements: function (data) { renderPatents(data); renderFooter(data) },
+    product: function (data) { renderFooter(data) },
+    project: function (data) { renderFooter(data) },
   }
 
   function loadScript(src, done) {

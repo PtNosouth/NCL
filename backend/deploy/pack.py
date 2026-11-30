@@ -16,10 +16,11 @@ import zipfile
 ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "..", "home")
 SKIP = {".git", "_work", "start.cmd"}
 ASSETS = (
-    "style.css", "footer.css", "collection.css", "achievements.css", "rise.css", "veil.css", "lang.css",
-    "main.js", "intro.js", "i18n.js", "damping.js", "rise.js", "veil.js", "site.js", "collection.js", "achievements.js",
+    "style.css", "footer.css", "collection.css", "detail.css", "rise.css", "veil.css", "lang.css",
+    "main.js", "intro.js", "i18n.js", "damping.js", "rise.js", "veil.js", "site.js", "collection.js",
+    "detail.js", "revive.js",
 )
-PAGES = ("index.html", "collection.html", "achievements.html")
+PAGES = ("index.html", "collection.html", "product.html", "project.html")
 
 stamp = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y%m%d%H%M")
 

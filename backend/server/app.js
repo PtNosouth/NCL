@@ -118,12 +118,14 @@ let etag = ''
 
 /* everything the public pages read in one object; the admin keeps reading `content` */
 function publicBundle() {
-  return {
+  const out = {
     ...content,
     projects: displayed(content.projects),
-    patents: displayed(content.patents),
     products: displayed(content.products),
   }
+  /* the patents wall was removed from the site; the rows stay in the database */
+  delete out.patents
+  return out
 }
 let saving = Promise.resolve()
 

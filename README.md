@@ -5,7 +5,7 @@
 
 | | 地址 |
 |---|---|
-| 前台 | https://nclzs.com/ · `/collection.html`（产品）· `/achievements.html`（专利） |
+| 前台 | https://nclzs.com/ · `/collection.html`（产品）· `/product.html?id=`（单品）· `/project.html?id=`（项目） |
 | 后台 | https://nclzs.com/admin/ |
 | 接口 | https://nclzs.com/api/… |
 | 服务器 | 120.24.169.250（阿里云轻量应用服务器，Alibaba Cloud Linux 4） |
@@ -19,7 +19,7 @@
 | 前台 | 纯 HTML + CSS + 原生 JS，**无构建、无框架**；GSAP 3.13 本地内置 | `site.js` 344 行 / `main.js` 713 行 / `i18n.js` 325 行 |
 | 后台 | 纯 HTML + 原生 JS，**无构建、无框架** | `admin.js` 1666 行 / `admin.css` 574 行 |
 | 后端 | **Node.js 22，零 npm 依赖**（`node:http` / `fs` / `crypto`） | `app.js` 852 行，22 个接口 |
-| 存储 | **SQLite**（`ncl.db`，WAL + 外键）+ `uploads/` + JSON 导出快照 | 8 项目 / 40 专利 / 118 商品 / 5 分组 |
+| 存储 | **SQLite**（`ncl.db`，WAL + 外键）+ `uploads/` + JSON 导出快照 | 9 项目 / 120 商品 / 6 分组（+ 40 条专利数据留库） |
 | 运行 | systemd `ncl-api` → `127.0.0.1:8787`；nginx 1.30.4 反向代理 | HTTP/2 + TLS 1.2/1.3（Let's Encrypt） |
 
 为什么用 SQLite 而不是 MySQL/PostgreSQL：写入频率低、单管理员、单进程，不需要独立数据库服务；`node:sqlite` 是 Node 22 内置的，仍然是零 npm 依赖、单文件、可整库备份。它带来的是**事务**（一次保存在一个事务里全部成功或全部回滚）、**外键**（删分组自动清关联）、**索引**与真正的 SQL 查询。
@@ -32,8 +32,9 @@
 NCL/
 ├── home/                 前台静态站点（部署到 /var/www/ncl/current）
 │   ├── index.html        扉页 + 项目牌堆 + 工艺段 + 页脚
-│   ├── collection.html   产品页（分组 + 图版 + 详情卡）
-│   ├── achievements.html 专利墙（四列）
+│   ├── collection.html   产品页（分组 + 图版，每张图跳单品页）
+│   ├── product.html      单个产品：大图 + 型号尺寸 + 分组 + 询价
+│   ├── project.html      单个项目：同一套详情页逻辑（detail.js）
 │   ├── site.js           把 /api/site.js 的内容渲染进页面（含 ?preview=1 预览）
 │   ├── main.js           牌堆旋转、滚轮门控、菜单、影片、入场
 │   ├── i18n.js           中 / 英 / 阿 切换（按英文原文做字典）
@@ -71,7 +72,7 @@ NCL/
 
 ```
 浏览器
- ├── /、/collection.html、/achievements.html ──► nginx ──► /var/www/ncl/current（静态文件）
+ ├── /、/collection.html、/product.html、/project.html ──► nginx ──► /var/www/ncl/current（静态文件）
  │      └── 加载 /api/site.js（内容打包成脚本）──► nginx ──► node:8787
  ├── /admin/ ────────────────────────────────► nginx ──► /opt/ncl-api/admin（静态）
  │      └── /api/auth/*、/api/admin/* ────────► nginx ──► node:8787
@@ -87,7 +88,7 @@ NCL/
 
 ## 4. 后台能做什么
 
-六个页签 + 右上角账号菜单：
+五个页签 + 右上角账号菜单（专利页已下线，数据仍保留在库里）：
 
 | 页签 | 能力 |
 |---|---|
@@ -95,7 +96,6 @@ NCL/
 | **项目页** | 「项目仓库 / 展示项目」两栏；搜索、分页、新增、批量删除（弹卡选择 + 二次确认）、点卡片改详情、展示区**拖拽排序** |
 | **工艺段** | 三个分区：段落标题 / 图文块（可增删排序、左右版式、视差）/ 收尾块（大图 + CTA） |
 | **产品页** | 同上两栏 + 左侧**分组侧栏**（可编辑分组：增删改名，删分组只摘标签不删商品）；一个商品可属于**多个分组**；展示区按分组筛选 + 拖拽排序 |
-| **专利页** | 同项目页（证书图按原比例完整显示） |
 | **页脚** | 只维护「Connect with us」：表格式列表（名称 / 平台 / 链接），点行开详情改备注，批量删除弹卡选择，改动即时保存 |
 | **账号菜单** | 修改密码（当前 + 新密码 + 确认）、退出登录 |
 

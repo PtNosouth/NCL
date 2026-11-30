@@ -259,7 +259,6 @@ async function reorder(kind, ids) {
   await loadContent()
 }
 
-
 /* One save in flight at a time: the button greys out and says what it is doing, and a
    second click while the request is open is ignored (a slow link made double saves easy,
    which is how duplicate PUTs happened). */
@@ -347,7 +346,6 @@ function uploader(kind, onDone, profile) {
 /* filename → model / spec, for the batch uploader:
    "001-70100-12-12L埃及φ1080H1160.webp" → 70100-12-12L  ·  ∅1080 · H1160 */
 
-
 /* ── small building blocks ────────────────────────────────────────────── */
 function field(label, value, onInput, opts = {}) {
   const input = el(opts.multiline ? 'textarea' : 'input', {
@@ -411,7 +409,6 @@ function render() {
     projects: viewProjects,
     craft: viewCraft,
     products: viewProducts,
-    patents: viewPatents,
     footer: viewFooter,
   }
   ;(views[state.view] || viewCover)(view)
@@ -470,7 +467,6 @@ function viewCover(root) {
         onclick: (e) => busyClick(e.currentTarget, '保存中…', () => putCover(draft).catch((e) => toast(e.message, true))),
       }, '保存扉页'))))
 }
-
 
 /* show the cover as it would look, with the values that are still unsaved */
 function previewCover(draft) {
@@ -583,7 +579,7 @@ function confirmDialog(opts) {
 }
 
 /* ── collection module: a repository + the slice the site shows ──────────
-   One implementation drives 项目页 and 专利页: sidebar, search, pagination, multi-select
+   One implementation drives 项目页 and 产品页: search, pagination, multi-select
    delete with confirmation, a detail editor and a picker that adds from the repository. */
 
 const COLLECTION_PER = 12
@@ -605,24 +601,6 @@ const COLLECTIONS = {
       { name: 'alt', label: '图片描述 alt', type: 'text' },
     ],
     orderNote: '这里是前台「项目」牌堆读取的卡片，顺序即展示顺序',
-  },
-  patents: {
-    key: 'patents',
-    noun: '专利图片',
-    nounShort: '专利',
-    repo: { label: '专利仓库', hint: '所有上传过的专利图片' },
-    shown: { label: '展示专利', hint: '前台专利墙读取的图片' },
-    search: '按名称或编号搜索…',
-    titleField: 'title',
-    subtitleField: 'meta',
-    fields: [
-      { name: 'title', label: '名称', type: 'text', placeholder: '例如 Chandelier' },
-      { name: 'meta', label: '编号/年份', type: 'text' },
-      { name: 'image', label: '图片', type: 'image', profile: 'patent' },
-      { name: 'alt', label: '图片描述 alt', type: 'text' },
-    ],
-    orderNote: '这里是前台专利墙读取的图片，顺序决定它在四列中的位置',
-    imgFit: 'contain',
   },
   products: {
     key: 'products',
@@ -1358,10 +1336,6 @@ function pager(data, go) {
 
 function viewProjects(root) {
   collectionModule(root, COLLECTIONS.projects)
-}
-
-function viewPatents(root) {
-  collectionModule(root, COLLECTIONS.patents)
 }
 
 function viewProducts(root) {
