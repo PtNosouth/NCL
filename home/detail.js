@@ -27,14 +27,14 @@
       eyebrow: 'Collection',
       missingBack: 'Back to the collection',
       enquiry: 'Enquire about this piece',
-      thumbs: 'photographs',
+      zoom: 'Click to zoom',
     },
     project: {
       back: { href: 'projects.html', label: 'Projects' },
       eyebrow: 'Commission',
       missingBack: 'Back to the studio',
       enquiry: 'Enquire about a project like this',
-      thumbs: 'projects',
+      zoom: 'Click to zoom',
     },
   }[kind]
 
@@ -108,19 +108,6 @@
     }).join('')
   }
 
-  /* the thumbnails are the rest of this piece's family, or the whole catalogue when it
-     carries no group tag */
-  function familyOf(data, item) {
-    var ids = (item.groupIds && item.groupIds.length) ? item.groupIds : (item.groupId ? [item.groupId] : [])
-    var all = (data.products || [])
-    if (!ids.length) return all
-    var same = all.filter(function (p) {
-      var mine = (p.groupIds && p.groupIds.length) ? p.groupIds : (p.groupId ? [p.groupId] : [])
-      return mine.some(function (g) { return ids.indexOf(g) >= 0 })
-    })
-    return same.length ? same : all
-  }
-
   function paintProduct(data, id) {
     var item = (data.products || []).filter(function (p) { return p.id === id })[0]
     if (!item) return null
@@ -138,7 +125,6 @@
       cta: 'mailto:studio@ncl.example?subject=' + subject,
       docTitle: (item.model || 'Piece') + ' — NCL 新构思',
       eyebrow: familyTitle ? COPY.eyebrow + ' · ' + familyTitle.title : COPY.eyebrow,
-      thumbs: { list: familyOf(data, item), count: familyOf(data, item).length },
     }
   }
 
@@ -157,7 +143,6 @@
       cta: 'mailto:studio@ncl.example?subject=' + subject,
       docTitle: (item.name || 'Project') + ' — NCL 新构思',
       eyebrow: COPY.eyebrow,
-      thumbs: { list: (data.projects || []), count: (data.projects || []).length },
     }
   }
 
@@ -170,8 +155,8 @@
       '<figure class="dp-media"><img id="dp-img" src="' + esc(view.image) + '" alt="' + esc(view.alt) +
         '" width="1200" height="1500" decoding="async" fetchpriority="high">' +
         '<button class="dp-zoom" type="button" id="dp-zoom">' +
-          '<span class="dp-zoom-label">View all ' + esc(COPY.thumbs) + '</span>' +
-          '<span class="dp-zoom-count">' + esc(String(view.thumbs.count)) + '</span>' +
+          '<span class="dp-zoom-label">' + esc(COPY.zoom) + '</span>' +
+          '<span class="dp-zoom-hint">+</span>' +
         '</button>' +
       '</figure>' +
       '<div class="dp-copy">' +
@@ -188,7 +173,7 @@
       '</div>'
     document.title = view.docTitle
     bindContacts(view)
-    bindGallery(view)
+    bindViewer()
     var meta = document.querySelector('meta[name="description"]')
     if (meta) meta.setAttribute('content', view.title + ' — ' + (view.spec || '') + '. NCL 新构思, made to order in Guangdong.')
   }
@@ -249,168 +234,167 @@
     })
   }
 
-  /* ── the thumbnail viewer: one overlay, opened from the photograph ──────── */
-  var gallery = { list: [], at: 0, view: null, box: null }
+  /* ── the photograph, enlarged: zoom, pan, reset ─────────────────────────── */
+  var viewer = { box: null, zoom: 1, x: 0, y: 0, drag: null, moved: false }
 
-  function galleryImage(item) {
-    return item.image || ''
+  var MAX_ZOOM = 6
+
+  function viewerParts() {
+    var box = viewer.box
+    if (!box) return {}
+    return {
+      stage: box.querySelector('.dp-viewer-stage'),
+      img: box.querySelector('#dp-viewer-img'),
+      pct: box.querySelector('#dp-viewer-zoom'),
+    }
   }
 
-  function centreThumb() {
-    var box = gallery.box
-    if (!box) return
-    var strip = box.querySelector('#dp-thumbs')
-    var active = box.querySelector('.dp-thumb.is-on')
-    if (!strip || !active) return
-    /* scroll the strip itself: scrollIntoView also moved the page behind the overlay */
-    var left = active.offsetLeft - strip.clientWidth / 2 + active.offsetWidth / 2
-    if (strip.scrollTo) strip.scrollTo({ left: Math.max(0, left), behavior: 'smooth' })
-    else strip.scrollLeft = Math.max(0, left)
+  function paintViewer() {
+    var parts = viewerParts()
+    if (!parts.img) return
+    parts.img.style.transform =
+      'translate3d(' + viewer.x.toFixed(2) + 'px,' + viewer.y.toFixed(2) + 'px,0) scale(' + viewer.zoom.toFixed(3) + ')'
+    if (parts.pct) parts.pct.textContent = Math.round(viewer.zoom * 100) + '%'
+    if (parts.stage) {
+      parts.stage.classList.toggle('is-zoomed', viewer.zoom > 1.001)
+      parts.stage.classList.toggle('is-dragging', !!viewer.drag)
+    }
+    ;[].forEach.call(viewer.box.querySelectorAll('[data-zoom]'), function (b) {
+      var dir = Number(b.dataset.zoom)
+      if (dir < 0) b.disabled = viewer.zoom <= 1.001
+      if (dir > 0) b.disabled = viewer.zoom >= MAX_ZOOM - 0.001
+    })
   }
 
-  function openGallery(view, at) {
-    var box = gallery.box
-    if (!box) return
-    gallery.view = view
-    gallery.list = view.thumbs.list
-    gallery.at = at < 0 ? 0 : at
-    box.hidden = false
-    document.documentElement.classList.add('dp-lightbox-open')
-    paintGallery(true)
-    centreThumb()
-    var close = box.querySelector('.dp-lightbox-x')
+  /* zoom keeping the point under the cursor where it is */
+  function setZoom(next, clientX, clientY) {
+    var parts = viewerParts()
+    if (!parts.stage) return
+    var rect = parts.stage.getBoundingClientRect()
+    var cx = (clientX == null ? rect.left + rect.width / 2 : clientX) - (rect.left + rect.width / 2)
+    var cy = (clientY == null ? rect.top + rect.height / 2 : clientY) - (rect.top + rect.height / 2)
+    var zoom = Math.min(MAX_ZOOM, Math.max(1, next))
+    var ratio = zoom / viewer.zoom
+    viewer.x = cx - (cx - viewer.x) * ratio
+    viewer.y = cy - (cy - viewer.y) * ratio
+    viewer.zoom = zoom
+    if (zoom <= 1.001) { viewer.x = 0; viewer.y = 0 }
+    else {
+      /* never drag the picture completely out of the stage */
+      var maxX = (rect.width * (zoom - 1)) / 2 + 40
+      var maxY = (rect.height * (zoom - 1)) / 2 + 40
+      viewer.x = Math.max(-maxX, Math.min(maxX, viewer.x))
+      viewer.y = Math.max(-maxY, Math.min(maxY, viewer.y))
+    }
+    paintViewer()
+  }
+
+  function resetZoom() {
+    viewer.zoom = 1
+    viewer.x = 0
+    viewer.y = 0
+    paintViewer()
+  }
+
+  function openViewer() {
+    var parts = viewerParts()
+    if (!parts.box && !viewer.box) return
+    var pageImg = document.getElementById('dp-img')
+    if (parts.img && pageImg) {
+      parts.img.src = pageImg.currentSrc || pageImg.src
+      parts.img.alt = pageImg.alt || ''
+    }
+    resetZoom()
+    viewer.box.hidden = false
+    document.documentElement.classList.add('dp-viewer-open')
+    var close = viewer.box.querySelector('.dp-viewer-x')
     if (close) close.focus({ preventScroll: true })
   }
 
-  function closeGallery() {
-    var box = gallery.box
-    if (!box || box.hidden) return
-    box.hidden = true
-    document.documentElement.classList.remove('dp-lightbox-open')
+  function closeViewer() {
+    if (!viewer.box || viewer.box.hidden) return
+    viewer.box.hidden = true
+    document.documentElement.classList.remove('dp-viewer-open')
+    resetZoom()
     var zoom = document.getElementById('dp-zoom')
     if (zoom) zoom.focus({ preventScroll: true })
   }
 
-  function paintGallery(rebuildThumbs) {
-    var box = gallery.box
-    if (!box) return
-    var item = gallery.list[gallery.at]
-    if (!item) return
-    var img = box.querySelector('#dp-lightbox-img')
-    var model = box.querySelector('#dp-lightbox-model')
-    var spec = box.querySelector('#dp-lightbox-spec')
-    var count = box.querySelector('#dp-lightbox-count')
-    img.src = galleryImage(item)
-    img.alt = item.alt || item.model || item.name || ''
-    model.textContent = item.model || item.name || ''
-    spec.textContent = item.spec || item.line || ''
-    count.textContent = (gallery.at + 1) + ' / ' + gallery.list.length
-
-    if (rebuildThumbs) {
-      var strip = box.querySelector('#dp-thumbs')
-      strip.innerHTML = gallery.list.map(function (p, i) {
-        return '<li><button class="dp-thumb' + (i === gallery.at ? ' is-on' : '') + '" type="button" data-at="' + i +
-          '" aria-label="' + esc(p.model || p.name || '') + '">' +
-          '<img src="' + esc(galleryImage(p)) + '" alt="" loading="lazy" decoding="async"></button></li>'
-      }).join('')
-    } else {
-      ;[].forEach.call(box.querySelectorAll('.dp-thumb'), function (b, i) {
-        b.classList.toggle('is-on', i === gallery.at)
-      })
-    }
-    ;[].forEach.call(box.querySelectorAll('.dp-lightbox-nav'), function (b) {
-      var dir = Number(b.dataset.dir)
-      b.disabled = gallery.at + dir < 0 || gallery.at + dir >= gallery.list.length
-    })
-  }
-
-  /* choosing a thumbnail swaps the photograph on the page too, so closing the viewer
-     leaves you on the piece you picked (the URL follows, without a reload) */
-  function pickThumb(index) {
-    gallery.at = index
-    paintGallery(false)
-    var item = gallery.list[index]
-    var data = window.NCL_SITE_DATA
-    if (!data || !item) return
-    var view = kind === 'project'
-      ? paintProject(data, item.id)
-      : paintProduct(data, item.id)
-    if (!view) return
-    gallery.view = view
-    var img = document.getElementById('dp-img')
-    if (img) { img.src = view.image; img.alt = view.alt }
-    var title = document.querySelector('.dp-title')
-    if (title) title.textContent = view.title
-    var spec = document.querySelector('.dp-spec')
-    if (spec) spec.textContent = view.spec || ''
-    var eyebrow = document.querySelector('.dp-eyebrow')
-    if (eyebrow) eyebrow.innerHTML = esc(view.eyebrow) + '<i aria-hidden="true"></i>'
-    var tags = document.querySelector('.dp-tags')
-    if (tags) tags.innerHTML = view.tags
-    var cta = document.querySelector('.dp-actions .cta')
-    if (cta) cta.setAttribute('href', view.cta)
-    document.title = view.docTitle
-    if (history.replaceState) {
-      history.replaceState(null, '', (kind === 'project' ? 'project.html' : 'product.html') + '?id=' + encodeURIComponent(item.id))
-    }
-    centreThumb()
-  }
-
-  function stepGallery(dir) {
-    var next = gallery.at + dir
-    if (next < 0 || next >= gallery.list.length) return
-    pickThumb(next)
-  }
-
-  function bindGallery(view) {
+  function bindViewer() {
     var zoom = document.getElementById('dp-zoom')
     if (!zoom) return
-    if (gallery.box) {
-      /* already built: only the data behind it changes */
-      gallery.view = view
-      gallery.list = view.thumbs.list
-      var here = gallery.list.map(function (p) { return p.id }).indexOf(currentId)
-      gallery.at = here < 0 ? 0 : here
-      if (!gallery.box.hidden) paintGallery(true)
-      return
-    }
+    if (viewer.box) return  /* built once; the contents follow the page image */
 
     var box = document.createElement('div')
-    box.className = 'dp-lightbox'
-    box.id = 'dp-lightbox'
+    box.className = 'dp-viewer'
+    box.id = 'dp-viewer'
     box.hidden = true
     box.innerHTML =
-      '<div class="dp-lightbox-scrim" data-close></div>' +
-      '<figure class="dp-lightbox-stage">' +
-        '<img id="dp-lightbox-img" src="" alt="">' +
-        '<figcaption><b id="dp-lightbox-model"></b><span id="dp-lightbox-spec"></span></figcaption>' +
-      '</figure>' +
-      '<div class="dp-lightbox-bar">' +
-        '<button class="dp-lightbox-nav" type="button" data-dir="-1" aria-label="Previous">←</button>' +
-        '<ul class="dp-thumbs" id="dp-thumbs"></ul>' +
-        '<button class="dp-lightbox-nav" type="button" data-dir="1" aria-label="Next">→</button>' +
-        '<span class="dp-lightbox-count" id="dp-lightbox-count"></span>' +
+      '<div class="dp-viewer-scrim" data-close></div>' +
+      '<div class="dp-viewer-stage">' +
+        '<img id="dp-viewer-img" src="" alt="" draggable="false">' +
       '</div>' +
-      '<button class="dp-lightbox-x" type="button" data-close aria-label="Close">×</button>'
+      '<div class="dp-viewer-bar">' +
+        '<button class="dp-viewer-btn" type="button" data-zoom="-1" aria-label="Zoom out">−</button>' +
+        '<span class="dp-viewer-zoom" id="dp-viewer-zoom">100%</span>' +
+        '<button class="dp-viewer-btn" type="button" data-zoom="1" aria-label="Zoom in">+</button>' +
+        '<button class="dp-viewer-btn is-reset" type="button" data-reset>Fit</button>' +
+      '</div>' +
+      '<button class="dp-viewer-x" type="button" data-close aria-label="Close">×</button>'
     document.body.appendChild(box)
-    gallery.box = box
-    gallery.view = view
-    gallery.list = view.thumbs.list
-    gallery.at = Math.max(0, gallery.list.map(function (p) { return p.id }).indexOf(currentId))
+    viewer.box = box
 
-    zoom.addEventListener('click', function () { openGallery(gallery.view, gallery.at) })
+    var parts = viewerParts()
+    var stage = parts.stage
+
+    zoom.addEventListener('click', openViewer)
     box.addEventListener('click', function (e) {
-      if (e.target.closest('[data-close]')) return closeGallery()
-      var thumb = e.target.closest('.dp-thumb')
-      if (thumb) return pickThumb(Number(thumb.dataset.at))
-      var nav = e.target.closest('.dp-lightbox-nav')
-      if (nav) stepGallery(Number(nav.dataset.dir))
+      if (e.target.closest('[data-close]')) return closeViewer()
+      if (e.target.closest('[data-reset]')) return resetZoom()
+      var step = e.target.closest('[data-zoom]')
+      if (step) setZoom(viewer.zoom * (Number(step.dataset.zoom) > 0 ? 1.5 : 1 / 1.5))
     })
+
+    stage.addEventListener('wheel', function (e) {
+      e.preventDefault()
+      setZoom(viewer.zoom * (e.deltaY > 0 ? 0.86 : 1.16), e.clientX, e.clientY)
+    }, { passive: false })
+
+    stage.addEventListener('dblclick', function (e) {
+      if (viewer.zoom > 1.001) resetZoom()
+      else setZoom(2.5, e.clientX, e.clientY)
+    })
+
+    stage.addEventListener('pointerdown', function (e) {
+      if (viewer.zoom <= 1.001) return
+      viewer.drag = { x: e.clientX - viewer.x, y: e.clientY - viewer.y, id: e.pointerId }
+      if (stage.setPointerCapture) stage.setPointerCapture(e.pointerId)
+      paintViewer()
+    })
+    stage.addEventListener('pointermove', function (e) {
+      if (!viewer.drag) return
+      viewer.x = e.clientX - viewer.drag.x
+      viewer.y = e.clientY - viewer.drag.y
+      paintViewer()
+    })
+    function endDrag(e) {
+      if (!viewer.drag) return
+      viewer.drag = null
+      if (stage.releasePointerCapture && e && e.pointerId != null) {
+        try { stage.releasePointerCapture(e.pointerId) } catch (err) {}
+      }
+      paintViewer()
+    }
+    stage.addEventListener('pointerup', endDrag)
+    stage.addEventListener('pointercancel', endDrag)
+    stage.addEventListener('pointerleave', endDrag)
+
     document.addEventListener('keydown', function (e) {
       if (box.hidden) return
-      if (e.key === 'Escape') closeGallery()
-      else if (e.key === 'ArrowLeft') stepGallery(-1)
-      else if (e.key === 'ArrowRight') stepGallery(1)
+      if (e.key === 'Escape') closeViewer()
+      else if (e.key === '+' || e.key === '=') setZoom(viewer.zoom * 1.5)
+      else if (e.key === '-') setZoom(viewer.zoom / 1.5)
+      else if (e.key === '0') resetZoom()
     })
   }
 
