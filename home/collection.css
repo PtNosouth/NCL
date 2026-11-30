@@ -120,12 +120,12 @@ body.catalogue{
   margin:0 calc(-1 * var(--pad));
   padding:11px var(--pad) 9px;
   display:flex; align-items:center; gap:clamp(14px,2vw,30px);
-  background:linear-gradient(to bottom, rgba(10,9,8,.97), rgba(10,9,8,.88));
-  backdrop-filter:blur(14px) saturate(.9);
-  -webkit-backdrop-filter:blur(14px) saturate(.9);
-  border-bottom:1px solid var(--rule);
+  background:var(--bar);
+  /* the upward shadow is the seam under the nav: without it the family title ghosts
+     through the nav gradient while the page scrolls */
+  box-shadow:0 -30px 0 0 var(--bar), 0 18px 32px rgba(0,0,0,.45);
+  border-bottom:1px solid rgba(199,163,102,.22);
 }
-.col-rail-kicker{margin:0 0 clamp(12px,2vh,20px); color:var(--ink-3)}
 /* when the bar retreats on scroll the families take the top edge */
 body.nav-away .col-rail{top:0}
 
@@ -354,4 +354,59 @@ body.nav-away .col-rail{top:0}
 .detail-media.is-zoom .detail-lens{opacity:1}
 @media (hover:none), (prefers-reduced-motion: reduce){
   .detail-lens{display:none}
+}
+
+
+/* ── the ground, three tones instead of one ────────────────────────────────
+   hero on the page umber · the catalogue field a shade deeper · each family band
+   alternating so a long scroll keeps a rhythm. Cards sit on their own panel. */
+body.catalogue{
+  --bar:#241d16;        /* sticky chrome: the lightest tone */
+  --band:#1b1611;       /* the field: a warm dark between page and chrome */
+  --band-alt:#15110d;   /* every second family, a step deeper */
+  --card:#0f0c09;       /* a plate panel: darker than the field, so it reads as inset */
+  --card-hi:#1a1510;
+}
+
+/* while reading, the nav stops being a transparent gradient: no washed band */
+body.catalogue.scrolled .nav{
+  background:var(--bar);
+  border-bottom:1px solid rgba(199,163,102,.14);
+}
+body.catalogue.scrolled .nav.is-away{ background:transparent; border-bottom-color:transparent }
+
+/* the field itself: a warm wash at the top, then the flat band */
+.col-body{
+  background:
+    linear-gradient(to bottom, rgba(120, 84, 44, .10), rgba(120, 84, 44, 0) 320px),
+    var(--band);
+}
+
+.col-family{
+  margin:0 calc(-1 * var(--pad));
+  padding:clamp(24px,4vh,46px) var(--pad) clamp(26px,4.5vh,52px);
+  border-top:1px solid rgba(239,232,219,.05);
+}
+.col-family:first-child{ border-top:0 }
+.col-family:nth-of-type(even){ background:var(--band-alt) }
+
+/* plates read as objects on a panel rather than floating on one colour */
+.col-grid .plate{
+  background:var(--card);
+  border:1px solid rgba(239,232,219,.07);
+  padding:clamp(8px,.8vw,12px);
+  transition:background .45s var(--ease), border-color .45s var(--ease),
+             transform .5s var(--ease-out), box-shadow .45s var(--ease);
+}
+.col-grid .plate .plate-media{ background:#080706 }
+.col-grid .plate .plate-cap{ padding-bottom:2px }
+.col-grid .plate:hover,
+.col-grid .plate:focus-visible{
+  background:var(--card-hi);
+  border-color:rgba(199,163,102,.38);
+  transform:translateY(-2px);
+  box-shadow:0 18px 40px rgba(0,0,0,.35);
+}
+@media (prefers-reduced-motion: reduce){
+  .col-grid .plate, .col-grid .plate:hover{ transition:none; transform:none }
 }

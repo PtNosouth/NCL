@@ -142,8 +142,13 @@
   window.addEventListener('scroll', function () {
     var y = window.scrollY;
     if (nav) {
-      if (y > 220 && y > lastY + 6) nav.classList.add('is-away');
-      else if (y < lastY - 6 || y <= 220) nav.classList.remove('is-away');
+      var away = nav.classList.contains('is-away');
+      if (y > 220 && y > lastY + 6) away = true;
+      else if (y < lastY - 6 || y <= 220) away = false;
+      nav.classList.toggle('is-away', away);
+      /* the families bar follows it: with the nav gone it takes the very top edge,
+         otherwise a strip of page shows through above it */
+      document.body.classList.toggle('nav-away', away);
     }
     lastY = y;
   }, { passive: true });
