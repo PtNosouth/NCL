@@ -1,10 +1,11 @@
 ﻿# Backend — content API, admin UI, deploy scripts
 
-这一层只做三件事：**管理内容**（接口 + 后台界面）、**存内容**（一个 JSON 文档）、**发布**（打包 + nginx + systemd）。
+这一层只做三件事：**管理内容**（接口 + 后台界面）、**存内容**（一个 SQLite 库）、**发布**（打包 + nginx + systemd）。
 
 ```
 backend/
-├── server/   Node 22，零 npm 依赖的单文件服务（app.js），外加本地开发脚本与数据修复脚本
+├── server/   Node 22，零 npm 依赖：app.js（接口）+ db.js（SQLite 结构与事务）
+│             + db-cli.js（stats / import / export）+ 本地开发与数据修复脚本
 ├── admin/    后台界面：index.html + admin.js + admin.css（原生 JS，无构建）
 ├── deploy/   nginx、systemd、证书续期、打包与上传脚本
 ├── data/     线上内容快照（content.snapshot.json），只给本地开发用

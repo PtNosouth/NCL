@@ -1,7 +1,7 @@
 # NCL content API + admin
 
-Node 22, **no dependencies**. Two files and a systemd unit; state is one JSON document
-plus an uploads folder.
+Node 22, **no dependencies**. Two files and a systemd unit; state is one SQLite database
+(via the built-in `node:sqlite`) plus an uploads folder.
 
 ```
 /opt/ncl-api/
@@ -9,8 +9,9 @@ plus an uploads folder.
 ├── seed.json       what a fresh install starts with (exported from the old static site)
 └── admin/          index.html · admin.js · admin.css
 /var/www/ncl-data/
-├── content.json    cover · projects · groups · products · patents
-├── users.json      admin accounts (scrypt hashes)
+├── ncl.db          the database: cover · projects · groups · products · patents · craft · footer
+├── content.json    readable export, rewritten on every save (also what the backups copy)
+├── users.json      export of the accounts table (scrypt hashes); the import source on first run
 ├── uploads/        uploaded images and films (served as /uploads/…)
 ├── backups/        a copy of content.json on every write, last 20 kept
 └── secret.key      HMAC key for the session cookie

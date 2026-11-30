@@ -94,6 +94,16 @@
       "displayed": true,
       "displayOrder": 7,
       "createdAt": "2026-11-21T09:06:40.059Z"
+    },
+    {
+      "id": "pe60dd51ca1",
+      "name": "测试",
+      "line": "测试",
+      "image": "/uploads/mx3a9d7c-695059-0e8a0fbbf89f41526d749027b971ccfb-1-.webp",
+      "alt": "",
+      "displayed": true,
+      "displayOrder": 8,
+      "createdAt": "2026-11-30T13:07:47.743Z"
     }
   ],
   "groups": [
@@ -126,23 +136,15 @@
       "anchor": "others",
       "title": "Objects",
       "note": "The pieces that refuse a category."
+    },
+    {
+      "id": "g0cbbbb12b4",
+      "anchor": "g37c50871f2",
+      "title": "测试",
+      "note": ""
     }
   ],
   "products": [
-    {
-      "id": "pr1",
-      "groupIds": [
-        "big"
-      ],
-      "groupId": "big",
-      "model": "70100-12+12L",
-      "spec": "∅1080 · H1160",
-      "image": "media/catalogue/big/001-70100-12-12L埃及φ1080H1160.webp",
-      "alt": "Chandeliers 70100-12+12L ∅1080 · H1160",
-      "displayed": true,
-      "displayOrder": 1,
-      "createdAt": "2026-11-21T13:31:41.772Z"
-    },
     {
       "id": "pr2",
       "groupIds": [
@@ -158,18 +160,18 @@
       "createdAt": "2026-11-21T13:33:06.888Z"
     },
     {
-      "id": "pr3",
+      "id": "pr1",
       "groupIds": [
         "big"
       ],
       "groupId": "big",
-      "model": "70100-16+16+8+8L",
-      "spec": "∅1400 · H1760",
-      "image": "media/catalogue/big/003-70100-16-16-8-8Lφ1400H1760.webp",
-      "alt": "Chandeliers 70100-16+16+8+8L ∅1400 · H1760",
+      "model": "70100-12+12L",
+      "spec": "∅1080 · H1160",
+      "image": "media/catalogue/big/001-70100-12-12L埃及φ1080H1160.webp",
+      "alt": "Chandeliers 70100-12+12L ∅1080 · H1160",
       "displayed": true,
-      "displayOrder": 3,
-      "createdAt": "2026-11-21T13:31:41.773Z"
+      "displayOrder": 1,
+      "createdAt": "2026-11-21T13:31:41.772Z"
     },
     {
       "id": "pr4",
@@ -183,6 +185,20 @@
       "alt": "Chandeliers 70100-3 ∅320 · H700",
       "displayed": true,
       "displayOrder": 2,
+      "createdAt": "2026-11-21T13:31:41.773Z"
+    },
+    {
+      "id": "pr3",
+      "groupIds": [
+        "big"
+      ],
+      "groupId": "big",
+      "model": "70100-16+16+8+8L",
+      "spec": "∅1400 · H1760",
+      "image": "media/catalogue/big/003-70100-16-16-8-8Lφ1400H1760.webp",
+      "alt": "Chandeliers 70100-16+16+8+8L ∅1400 · H1760",
+      "displayed": true,
+      "displayOrder": 3,
       "createdAt": "2026-11-21T13:31:41.773Z"
     },
     {
@@ -1780,6 +1796,32 @@
       "displayed": true,
       "displayOrder": 117,
       "createdAt": "2026-11-21T13:31:41.773Z"
+    },
+    {
+      "id": "pr6b6d41724d",
+      "groupIds": [],
+      "groupId": "",
+      "model": "测试",
+      "spec": "测试",
+      "image": "/uploads/mx3a6ikc-d58272-0a1684360b3dd44084c70a4697a569f3.webp",
+      "alt": "测试",
+      "displayed": true,
+      "displayOrder": 118,
+      "createdAt": "2026-11-30T13:05:42.551Z"
+    },
+    {
+      "id": "prd9c31f421d",
+      "groupIds": [
+        "big"
+      ],
+      "groupId": "big",
+      "model": "70001D-6L",
+      "spec": "∅850·H800",
+      "image": "/uploads/mx3c8d7r-57c673-70001D-6L-850H800.webp",
+      "alt": "",
+      "displayed": true,
+      "displayOrder": 119,
+      "createdAt": "2026-11-30T14:07:46.463Z"
     }
   ],
   "patents": [
@@ -2184,7 +2226,6 @@
       "createdAt": "2026-11-21T13:12:04.980Z"
     }
   ],
-  "updatedAt": "2026-11-21T14:58:01.775Z",
   "craft": {
     "eyebrow": {
       "lead": "The hand",
@@ -2340,5 +2381,6 @@
         "href": "#top"
       }
     ]
-  }
+  },
+  "updatedAt": "2026-11-30T15:18:21.551Z"
 }

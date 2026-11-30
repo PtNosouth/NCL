@@ -1,7 +1,7 @@
 # NCL 新构思 · 品牌站 + 内容后台
 
 灯具品牌 **NCL 新构思**（广东 · 全球）的官网，以及一套自己维护内容的后台。
-前台是静态页面，文字/图片/影片由后台写入的内容接口驱动；后端是**零依赖的 Node 进程**，数据存在一个 JSON 文件里。
+前台是静态页面，文字/图片/影片由后台写入的内容接口驱动；后端是**零依赖的 Node 进程**，数据存在一个 **SQLite 数据库**里（Node 22 内置驱动，无额外服务）。
 
 | | 地址 |
 |---|---|
@@ -19,10 +19,10 @@
 | 前台 | 纯 HTML + CSS + 原生 JS，**无构建、无框架**；GSAP 3.13 本地内置 | `site.js` 344 行 / `main.js` 713 行 / `i18n.js` 325 行 |
 | 后台 | 纯 HTML + 原生 JS，**无构建、无框架** | `admin.js` 1666 行 / `admin.css` 574 行 |
 | 后端 | **Node.js 22，零 npm 依赖**（`node:http` / `fs` / `crypto`） | `app.js` 852 行，22 个接口 |
-| 存储 | `content.json`（64KB）+ `users.json` + `uploads/`，无数据库 | 8 项目 / 40 专利 / 118 商品 / 5 分组 |
+| 存储 | **SQLite**（`ncl.db`，WAL + 外键）+ `uploads/` + JSON 导出快照 | 8 项目 / 40 专利 / 118 商品 / 5 分组 |
 | 运行 | systemd `ncl-api` → `127.0.0.1:8787`；nginx 1.30.4 反向代理 | HTTP/2 + TLS 1.2/1.3（Let's Encrypt） |
 
-为什么不用数据库：写入是一天几十次、单管理员、单进程，整份 64KB 文档原子替换完全够用。量化依据与升级路径见 [第 8 节](#8-已知限制与后续方向)。
+为什么用 SQLite 而不是 MySQL/PostgreSQL：写入频率低、单管理员、单进程，不需要独立数据库服务；`node:sqlite` 是 Node 22 内置的，仍然是零 npm 依赖、单文件、可整库备份。它带来的是**事务**（一次保存在一个事务里全部成功或全部回滚）、**外键**（删分组自动清关联）、**索引**与真正的 SQL 查询。
 
 ---
 
@@ -57,6 +57,8 @@ NCL/
 │   │   ├── ncl-sec.conf  安全响应头
 │   │   ├── ncl-api.service systemd 单元
 │   │   └── certbot-renew.* 证书续期
+│   ├── server/db.js      SQLite 结构、读写与事务
+│   ├── server/db-cli.js  维护命令：stats / import / export
 │   ├── data/content.snapshot.json   线上内容快照（本地开发用）
 │   └── README.md         后端总览
 ├── react/                React 19 等价移植，**未部署**，仅留档
@@ -101,25 +103,34 @@ NCL/
 
 ---
 
-## 5. 数据结构（`content.json`）
+## 5. 数据结构（SQLite）
 
-```jsonc
-{
-  "cover":    { "titleLines": [], "sub": "", "cta": "", "video": { "1080": "", "720": "", "poster": "" } },
-  "projects": [{ "id", "name", "line", "image", "alt", "displayed", "displayOrder", "createdAt" }],
-  "groups":   [{ "id", "title", "note" }],
-  "products": [{ "id", "model", "spec", "image", "alt", "groupIds": [], "displayed", "displayOrder" }],
-  "patents":  [{ "id", "title", "meta", "image", "alt", "displayed", "displayOrder" }],
-  "craft":    { "eyebrow", "title": [], "plates": [], "close": {} },
-  "footer":   { "brand", "columns": [], "base": [] }
-}
+库文件 `/var/www/ncl-data/ncl.db`，WAL 模式、外键打开。九张业务表 + 一张账号表：
+
+| 表 | 存什么 |
+|---|---|
+| `meta` | `version`、`updated_at` |
+| `cover` | 扉页：标题行数组（JSON 列）、副标题、按钮、影片 1080/720、海报 |
+| `projects` | 项目卡：名称、说明、图片、alt、`displayed`、`display_order` |
+| `groups` | 产品分组：id、锚点、标题、说明、排序 |
+| `products` | 商品：型号、尺寸、图片、`displayed`、`display_order` |
+| `product_groups` | 商品 ↔ 分组的**多对多**关联（`ON DELETE CASCADE`） |
+| `patents` | 专利：名称、编号、图片、`displayed`、`display_order` |
+| `craft` / `craft_plates` | 工艺段：文字块单行 + 图文块多行（含视差、版式） |
+| `footer` / `footer_columns` / `footer_items` / `footer_base` | 页脚：品牌、列、每列的链接/文字/社交、底部小字 |
+| `users` | 管理员：邮箱、scrypt 哈希、创建与改密时间 |
+
+- 前台只收到 `displayed = 1` 的行，按 `display_order` 排序
+- 图片路径是站点相对路径（`media/…`）或 `/uploads/…`
+- 每次写入仍会导出 `content.json`（可读快照）并在 `backups/` 留一份最近 20 个的副本，方便回滚与本地开发
+
+查看/维护：
+
+```bash
+cd /opt/ncl-api
+NCL_DATA=/var/www/ncl-data node db-cli.js stats      # 行数 + 完整性检查
+NCL_DATA=/var/www/ncl-data node db-cli.js export /tmp/ncl.json
 ```
-
-- 前台只收到 `displayed !== false` 的行，并按 `displayOrder` 排序（`/api/site` 与 `/api/site.js` 都是）
-- 图片路径写成站点相对路径（`media/...`），上传的写 `/uploads/...`
-- 旧数据缺字段时，进程启动会自动补齐（见日志 `migrated … rows`）
-
----
 
 ## 6. 本地开发
 
@@ -135,7 +146,7 @@ NCL/
 更新内容快照（把线上内容拉到本地）：
 
 ```powershell
-scp -i <key> root@120.24.169.250:/var/www/ncl-data/content.json backend\data\content.snapshot.json
+scp -i <key> root@120.24.169.250:/var/www/ncl-data/content.json backend\data\content.snapshot.json   # 导出快照，每次保存都会更新
 ```
 
 ---
@@ -165,15 +176,15 @@ python backend\deploy\pack.py 20261122a
 
 | 限制 | 现状 | 打算 |
 |---|---|---|
-| 单管理员 | `users.json` 支持多用户，但没有管理界面 | 需要多人时再加 |
-| 无并发保护 | 两个标签页同时保存是后写覆盖先写 | 加 `revision` + `If-Match`（推荐先做） |
-| 全文覆盖写 | 每次改动重写整份 64KB 文档 | 到 MB 级再考虑 SQLite |
-| 无 fsync | 原子替换但没有强制落盘，极端断电可能丢最后一次写 | 加一次 fsync |
-| 备份同盘 | `backups/` 与数据在同一块盘 | 加每日异地 `tar` |
+| 单管理员 | `users` 表支持多用户，但没有管理界面 | 需要多人时再加 |
+| 无并发保护 | 两个标签页同时保存仍是后写覆盖先写（事务只保证不写坏，不保证不覆盖） | 加 `revision` 列 + `If-Match`（推荐先做） |
+| 整文档重写 | 每次保存在一个事务里重建全部行（150 行，毫秒级） | 到万级改为按行增量更新 |
+| `node:sqlite` 属实验 API | 启动日志有一条 ExperimentalWarning，功能稳定 | Node 24 转正后自然消失 |
+| 备份同盘 | `backups/` 与 `ncl.db` 在同一块盘 | 加每日异地 `tar` |
 | 拖拽排序 | HTML5 DnD，触摸屏不触发 | 需要的话加 Pointer Events 兜底 |
 | React 版 | `react/` 是等价移植，未部署、未跟进最新改动 | 只作留档 |
 
-数据库判据：出现**多人同时编辑**、记录到万级、需要复杂查询/订单类事务、或多机部署时，再升级。最平滑的一步是 Node 自带的 `node:sqlite`（已在本机验证可用，零依赖、单文件、有事务），数据模型几乎不用改。
+已经落在 SQLite 上；再往上（多机部署、几十人同时编辑、需要独立数据库运维备份策略）才考虑 PostgreSQL/MySQL，届时代价是引入驱动与一个需要维护的服务。
 
 ---
 
@@ -182,4 +193,4 @@ python backend\deploy\pack.py 20261122a
 - 后端**不加 npm 依赖**；前端**不加构建步骤**（这样部署就是拷文件，出问题也能直接看源码）
 - 任何改动的资源都要替换 `?v=<stamp>`，否则用户拿不到新版
 - 视觉/动效改动先读 [`home/README.md`](home/README.md)，那里记录了每个动效的数值与取舍
-- 内容改动走后台，不要直接改 `content.json`（会绕过备份与校验）
+- 内容改动走后台；`content.json` 现在是导出快照，直接改它不会影响数据库（要用 `db-cli.js import --force` 显式导入）

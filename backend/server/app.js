@@ -25,6 +25,7 @@
 const http = require('node:http')
 const fs = require('node:fs')
 const fsp = require('node:fs/promises')
+const store = require('./db')
 const path = require('node:path')
 const crypto = require('node:crypto')
 
@@ -34,8 +35,9 @@ const DATA = process.env.NCL_DATA || '/var/www/ncl-data'
 const ADMIN_DIR = process.env.NCL_ADMIN || path.join(__dirname, 'admin')
 const SITE_DIR = process.env.NCL_SITE || '/var/www/ncl/current'
 
-const CONTENT = path.join(DATA, 'content.json')
-const USERS = path.join(DATA, 'users.json')
+const CONTENT = path.join(DATA, 'content.json')   // import on first run + JSON export on every save
+const USERS = path.join(DATA, 'users.json')       // import on first run only
+const DB_FILE = path.join(DATA, 'ncl.db')         // the store
 const UPLOADS = path.join(DATA, 'uploads')
 const BACKUPS = path.join(DATA, 'backups')
 const SECRET = path.join(DATA, 'secret.key')
@@ -67,49 +69,47 @@ async function writeJSON(file, value) {
 }
 
 /* ── store ────────────────────────────────────────────────────────────── */
+/* every row from the database goes through the same cleaning the API uses, so an old
+   import cannot leak a missing family / group tag / display flag into the admin */
+function normaliseContent(data) {
+  const out = { ...data }
+  out.projects = (out.projects || []).map((p, i) => cleanProject({
+    ...p,
+    displayed: p.displayed === undefined ? true : p.displayed,
+    displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
+  }, p))
+  out.products = (out.products || []).map((p, i) => cleanProduct({
+    ...p,
+    displayed: p.displayed === undefined ? true : p.displayed,
+    displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
+  }, p))
+  out.patents = (out.patents || []).map((p, i) => cleanPatent({
+    ...p,
+    displayed: p.displayed === undefined ? true : p.displayed,
+    displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
+  }, p))
+  return out
+}
+
 function loadContent() {
-  let data = readJSON(CONTENT, null)
-  const migrated = data && Array.isArray(data.projects) && data.projects.some((p) => p.displayed === undefined)
-  if (!data) {
-    data = readJSON(SEED, { version: 1, projects: [], groups: [], products: [], patents: [], craft: null, footer: null })
-    data.updatedAt = now()
-    fs.writeFileSync(CONTENT, JSON.stringify(data, null, 2))
+  /* first run: import content.json (or the seed) into the database, once */
+  if (store.isEmpty(db)) {
+    let seedData = readJSON(CONTENT, null) || readJSON(SEED, {
+      version: 1, projects: [], groups: [], products: [], patents: [], craft: null, footer: null,
+    })
+    seedData.updatedAt = seedData.updatedAt || now()
+    store.replaceAll(db, normaliseContent(seedData))
+    console.log(`[db] imported ${(seedData.projects || []).length} projects, ${(seedData.products || []).length} products from ${readJSON(CONTENT, null) ? 'content.json' : 'seed.json'}`)
   }
-  if (Array.isArray(data.projects)) {
-    data.projects = data.projects.map((p, i) => cleanProject({
-      ...p,
-      displayed: p.displayed === undefined ? true : p.displayed,
-      displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
-    }, p))
-    if (migrated) {
-      fs.writeFileSync(CONTENT, JSON.stringify(data, null, 2))
-      console.log(`migrated ${data.projects.length} project rows to repository/display`)
-    }
+
+  let data = store.readAll(db)
+  const normalised = normaliseContent(data)
+  /* if the stored rows were older than the current shape, write the fixed version back */
+  if (JSON.stringify(normalised) !== JSON.stringify(data)) {
+    store.replaceAll(db, normalised)
+    console.log('[db] normalised rows to the current shape')
   }
-  if (Array.isArray(data.products)) {
-    const prodMigrated = data.products.some((p) => p.displayed === undefined || !Array.isArray(p.groupIds))
-    data.products = data.products.map((p, i) => cleanProduct({
-      ...p,
-      displayed: p.displayed === undefined ? true : p.displayed,
-      displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
-    }, p))
-    if (prodMigrated) {
-      fs.writeFileSync(CONTENT, JSON.stringify(data, null, 2))
-      console.log(`migrated ${data.products.length} product rows to multi-group/repository`)
-    }
-  }
-  if (Array.isArray(data.patents)) {
-    const patentMigrated = data.patents.some((p) => p.displayed === undefined)
-    data.patents = data.patents.map((p, i) => cleanPatent({
-      ...p,
-      displayed: p.displayed === undefined ? true : p.displayed,
-      displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
-    }, p))
-    if (patentMigrated) {
-      fs.writeFileSync(CONTENT, JSON.stringify(data, null, 2))
-      console.log(`migrated ${data.patents.length} patent rows to repository/display`)
-    }
-  }
+  data = normalised
   return data
 }
 
@@ -138,6 +138,9 @@ async function saveContent() {
   saving = saving.then(async () => {
     const backup = path.join(BACKUPS, 'content-' + new Date().toISOString().replace(/[:.]/g, '-') + '.json')
     try { await fsp.copyFile(CONTENT, backup) } catch {}
+    // one transaction for the whole document: either every table is updated or none is
+    store.replaceAll(db, content)
+    // plus a readable export, which is also what the backups copy
     await writeJSON(CONTENT, content)
     // keep the last 20 backups
     const list = (await fsp.readdir(BACKUPS)).filter((f) => f.startsWith('content-')).sort()
@@ -164,6 +167,16 @@ function secret() {
   }
 }
 const KEY = (() => { ensureDirs(); return secret() })()
+
+/* the store: one SQLite file. WAL + synchronous=FULL means a saved change survives a
+   crash and a reader never sees a half-written document. */
+const db = (() => {
+  ensureDirs()
+  const handle = store.open(DB_FILE)
+  const st = store.stats(handle)
+  console.log(`[db] ${DB_FILE} · journal=${st.journal_mode} · projects=${st.projects} products=${st.products} patents=${st.patents}`)
+  return handle
+})()
 
 function signingKey(email) {
   const user = users().find((u) => u.email.toLowerCase() === String(email).toLowerCase())
@@ -216,7 +229,7 @@ function verifyPassword(password, stored) {
   return want.length === test.length && crypto.timingSafeEqual(want, test)
 }
 
-function users() { return readJSON(USERS, []) }
+function users() { return store.readUsers(db) }
 
 /* behind nginx every socket says 127.0.0.1: throttle on the forwarded client instead */
 function clientIp(req) {
@@ -230,6 +243,7 @@ async function bootstrapUser() {
   const email = process.env.NCL_ADMIN_EMAIL || 'admin@nclzs.com'
   const password = process.env.NCL_ADMIN_PASSWORD || crypto.randomBytes(9).toString('base64url')
   list.push({ email, password: hashPassword(password), addedAt: now() })
+  store.replaceUsers(db, list)
   await writeJSON(USERS, list)
   return { email, password }
 }
@@ -524,7 +538,8 @@ async function api(req, res, url) {
     if (String(body.next || '').length < 8) return fail(res, 400, 'new password must be at least 8 characters')
     user.password = hashPassword(String(body.next))
     user.passwordChangedAt = now()
-    await writeJSON(USERS, list)
+    store.replaceUsers(db, list)
+  await writeJSON(USERS, list)
     /* an audit line: this is the one endpoint that can lock the owner out */
     console.log(`password changed for ${user.email} from ${clientIp(req)}`)
     return sendJSON(res, 200, { ok: true })
