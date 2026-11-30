@@ -748,7 +748,17 @@ body.is-intro .bespoke{visibility:hidden}
 }
 .deck-copy.is-swap .rail-kicker{animation:copyIn .46s cubic-bezier(.2,.7,.2,1) both}
 .deck-copy.is-swap .rail-claim{animation:copyIn .46s cubic-bezier(.2,.7,.2,1) .06s both}
-.deck-copy.is-swap .rail-now{animation:copyIn .5s cubic-bezier(.2,.7,.2,1) .12s both}
+.deck-copy.is-swap .rail-more{margin:clamp(14px,2vh,22px) 0 0}
+.rail-more a{
+  display:inline-flex; align-items:center; gap:10px;
+  font-family:var(--mono); font-size:10.5px; letter-spacing:.18em; text-transform:uppercase;
+  color:var(--gilt); transition:color .3s var(--ease);
+}
+.rail-more a:hover,.rail-more a:focus-visible{color:var(--ivory)}
+.rail-more svg{width:22px; height:10px; overflow:visible}
+.rail-more path{fill:none; stroke:currentColor; stroke-width:1.2}
+
+.rail-now{animation:copyIn .5s cubic-bezier(.2,.7,.2,1) .12s both}
 
 .rail-kicker{
   margin:0 0 clamp(8px,1.4vh,14px);

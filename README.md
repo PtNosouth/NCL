@@ -5,7 +5,7 @@
 
 | | 地址 |
 |---|---|
-| 前台 | https://nclzs.com/ · `/collection.html`（产品）· `/product.html?id=`（单品）· `/project.html?id=`（项目） |
+| 前台 | https://nclzs.com/ · `/collection.html`（产品）· `/product.html?id=`（单品）· `/projects.html`（项目）· `/project.html?id=`（单个项目） |
 | 后台 | https://nclzs.com/admin/ |
 | 接口 | https://nclzs.com/api/… |
 | 服务器 | 120.24.169.250（阿里云轻量应用服务器，Alibaba Cloud Linux 4） |
@@ -34,6 +34,7 @@ NCL/
 │   ├── index.html        扉页 + 项目牌堆 + 工艺段 + 页脚
 │   ├── collection.html   产品页（分组 + 图版，每张图跳单品页）
 │   ├── product.html      单个产品：大图 + 型号尺寸 + 分组 + 询价
+│   ├── projects.html     项目列表（三列卡片，点进各自的项目页）
 │   ├── project.html      单个项目：同一套详情页逻辑（detail.js）
 │   ├── site.js           把 /api/site.js 的内容渲染进页面（含 ?preview=1 预览）
 │   ├── main.js           牌堆旋转、滚轮门控、菜单、影片、入场
@@ -72,7 +73,7 @@ NCL/
 
 ```
 浏览器
- ├── /、/collection.html、/product.html、/project.html ──► nginx ──► /var/www/ncl/current（静态文件）
+ ├── /、/collection.html、/product.html、/projects.html、/project.html ──► nginx ──► /var/www/ncl/current
  │      └── 加载 /api/site.js（内容打包成脚本）──► nginx ──► node:8787
  ├── /admin/ ────────────────────────────────► nginx ──► /opt/ncl-api/admin（静态）
  │      └── /api/auth/*、/api/admin/* ────────► nginx ──► node:8787

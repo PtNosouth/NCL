@@ -11,7 +11,7 @@
   'use strict'
 
   var page = document.body.getAttribute('data-page') || 'index'
-  var PAGES = { index: 'main.js', collection: 'collection.js' }
+  var PAGES = { index: 'main.js', collection: 'collection.js', projects: 'projects.js' }
 
   var el = function (tag, attrs) {
     var node = document.createElement(tag)
@@ -100,6 +100,30 @@
       fig.appendChild(img)
       stage.appendChild(fig)
     })
+  }
+
+  /* ── the projects page: every card opens its own page ─────────────────── */
+  function renderProjectGrid(data) {
+    var grid = document.getElementById('proj-grid')
+    if (!grid) return
+    var items = data.projects || []
+    grid.innerHTML = ''
+    items.forEach(function (p, i) {
+      var card = el('a', {
+        class: 'plate rev', href: 'project.html?id=' + encodeURIComponent(p.id), 'data-i': String(i),
+        'aria-label': (p.name || 'Project') + (p.line ? ' — ' + p.line : ''),
+      })
+      card.innerHTML =
+        '<span class="plate-media"><img src="' + esc(p.image) + '" alt="' + esc(p.alt || '') +
+        '" width="1400" height="1750" loading="' + (i < 3 ? 'eager' : 'lazy') + '" decoding="async"></span>' +
+        '<span class="plate-cap"><span class="plate-model">' + esc(p.name || '') + '</span>' +
+        '<span class="plate-spec">' + esc(p.line || '') + '</span></span>'
+      grid.appendChild(card)
+    })
+    var stat = document.querySelector('.col-hero-meta b')
+    if (stat) stat.textContent = String(items.length)
+    var sub = document.querySelector('.col-hero-sub')
+    if (sub) sub.textContent = sub.textContent.replace(/\b\d+\s+projects?\b/gi, items.length + (items.length === 1 ? ' project' : ' projects'))
   }
 
   /* ── the product families ────────────────────────────────────────────── */
@@ -329,6 +353,7 @@
   var RENDER = {
     index: function (data) { renderCover(data); renderProjects(data); renderCraft(data); renderFooter(data) },
     collection: function (data) { renderProducts(data); renderFooter(data) },
+    projects: function (data) { renderProjectGrid(data); renderFooter(data) },
     product: function (data) { renderFooter(data) },
     project: function (data) { renderFooter(data) },
   }

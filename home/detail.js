@@ -28,7 +28,7 @@
       enquiry: 'Enquire about this piece',
     },
     project: {
-      back: { href: 'index.html#bespoke', label: 'Projects' },
+      back: { href: 'projects.html', label: 'Projects' },
       eyebrow: 'Commission',
       missingBack: 'Back to the studio',
       enquiry: 'Enquire about a project like this',

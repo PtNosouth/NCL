@@ -18,9 +18,9 @@ SKIP = {".git", "_work", "start.cmd"}
 ASSETS = (
     "style.css", "footer.css", "collection.css", "detail.css", "rise.css", "veil.css", "lang.css",
     "main.js", "intro.js", "i18n.js", "damping.js", "rise.js", "veil.js", "site.js", "collection.js",
-    "detail.js", "revive.js",
+    "detail.js", "revive.js", "projects.js",
 )
-PAGES = ("index.html", "collection.html", "product.html", "project.html")
+PAGES = ("index.html", "collection.html", "product.html", "project.html", "projects.html")
 
 stamp = sys.argv[1] if len(sys.argv) > 1 else time.strftime("%Y%m%d%H%M")
 
