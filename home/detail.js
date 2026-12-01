@@ -195,8 +195,8 @@
           '<span class="dp-zoom-label">' + esc(COPY.zoom) + '</span>' +
           '<span class="dp-zoom-hint">+</span>' +
         '</button>' +
-        '<div class="dp-shots" id="dp-shots" hidden></div>' +
       '</figure>' +
+      '<div class="dp-shots" id="dp-shots" hidden></div>' +
       '<div class="dp-copy">' +
         '<p class="dp-eyebrow">' + esc(view.eyebrow) + '<i aria-hidden="true"></i></p>' +
         '<h1 class="dp-title">' + esc(view.title) + '</h1>' +
@@ -322,8 +322,14 @@
 
     var strip = document.getElementById('dp-shots')
     if (!strip) return
-    if (images.length < 2) { strip.hidden = true; strip.innerHTML = ''; return }
+    if (images.length < 2) {
+      strip.hidden = true
+      strip.innerHTML = ''
+      main.classList.remove('has-shots')
+      return
+    }
     strip.hidden = false
+    main.classList.add('has-shots')
     strip.innerHTML = images.map(function (im, i) {
       return '<button class="dp-shot' + (i === picked.shot ? ' is-on' : '') + '" type="button" data-shot="' + i + '">' +
         '<img src="' + esc(im.src) + '" alt="" loading="lazy" decoding="async"></button>'
