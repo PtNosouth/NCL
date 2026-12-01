@@ -698,7 +698,7 @@ function collectionModule(root, cfg) {
     const batchBtn = el('button', {
       class: 'btn danger', type: 'button',
       onclick: () => deleteDialog('repo', paint),
-    }, '删除' + cfg.nounShort)
+    }, '批量删除')
     const addBtn = el('button', { class: 'btn ok', type: 'button', onclick: () => newRow(paint) }, '+ 新增' + cfg.nounShort)
 
     const toolbar = el('div', { class: 'toolbar' }, search, el('span', { class: 'toolbar-spacer' }), batchBtn, addBtn)
@@ -738,7 +738,7 @@ function collectionModule(root, cfg) {
     const batchBtn = el('button', {
       class: 'btn danger', type: 'button',
       onclick: () => deleteDialog('shown', paint),
-    }, '移除' + cfg.nounShort)
+    }, '批量删除')
 
     /* the two column split is only for the products pane; the others use the full width */
     const main = el('div', { class: 'pane' + (cfg.groupTags ? ' with-side' : '') })
@@ -942,11 +942,33 @@ function collectionModule(root, cfg) {
     let pageNo = 1
     let group = cfg.groupTags ? (st.group || (groups[0] && groups[0].id) || '') : ''
     let groupsData = []
-    const imgName = cfg.fields.find((f) => f.type === 'image').name
+    const imgName = cfg.coverField || (cfg.fields.find((f) => f.type === 'image') || {}).name || 'image'
 
     const listBox = el('div', { class: 'pick-list' })
     const search = el('input', { type: 'search', class: 'search', placeholder: cfg.search })
     const info = el('div', { class: 'meta-line' })
+    let pageRows = []          /* { id, cb, item } for the rows on screen */
+    const selectAll = el('button', {
+      class: 'btn ghost small', type: 'button',
+      onclick: () => {
+        if (!pageRows.length) return
+        const everything = pageRows.every((row) => sel.has(row.id))
+        pageRows.forEach((row) => {
+          if (everything) sel.delete(row.id)
+          else sel.add(row.id)
+          row.cb.checked = !everything
+          row.item.classList.toggle('on', !everything)
+        })
+        paintSelectAll()
+        refresh()
+      },
+    }, '全选')
+
+    function paintSelectAll() {
+      const all = pageRows.length > 0 && pageRows.every((row) => sel.has(row.id))
+      selectAll.textContent = all ? '取消全选' : '全选'
+      selectAll.disabled = !pageRows.length
+    }
     const sideBox = el('aside', { class: 'del-side' })
 
     const refresh = () => {
@@ -958,7 +980,8 @@ function collectionModule(root, cfg) {
       }
     }
 
-    const mainCol = el('div', { class: 'del-main' }, search, listBox, info)
+    const tools = el('div', { class: 'del-tools' }, search, selectAll)
+    const mainCol = el('div', { class: 'del-main' }, tools, listBox, info)
     const bodyEl = el('div', {},
       el('p', { class: 'hint' }, removeFromShow
         ? '勾选要从展示区移除的' + cfg.noun + '；内容仍保留在仓库里，可以再次添加。'
@@ -1057,6 +1080,7 @@ function collectionModule(root, cfg) {
           if (e.target.closest('.pd-actions')) return
           toggle()
         })
+        pageRows.push({ id: row.id, cb, item })
 
         /* look at it without leaving the dialog */
         const detail = el('button', {
@@ -1143,7 +1167,51 @@ function collectionModule(root, cfg) {
       return box
     }
 
-    function lampCard(group, variant, indexInGroup) {
+    /* the photographs of one lamp count: a grid inside a modal, so a card stays small */
+    function openImages(variant) {
+      const grid = el('div', { class: 'lamp-images' })
+      const file = uploader('image', (url) => {
+        variant.images.push({ src: url, alt: '' })
+        paintGrid()
+      }, 'product')
+
+      function paintGrid() {
+        grid.innerHTML = ''
+        if (!variant.images.length) {
+          grid.append(el('p', { class: 'hint' }, '这个灯头还没有图片。'))
+        }
+        variant.images.forEach((image, i) => {
+          const cell = el('div', { class: 'lamp-image' })
+          cell.append(el('img', { src: previewSrc(image.src), alt: '', loading: 'lazy' }))
+          cell.append(el('button', {
+            class: 'lamp-image-x', type: 'button', title: '移除这张图',
+            onclick: () => { variant.images.splice(i, 1); paintGrid() },
+          }, '×'))
+          cell.append(el('span', { class: 'lamp-image-n' }, String(i + 1)))
+          grid.append(cell)
+        })
+        grid.append(el('button', {
+          class: 'lamp-image-add', type: 'button',
+          onclick: () => file.click(),
+        }, '+ 添加图片'))
+        grid.append(file)
+      }
+
+      paintGrid()
+      openModal({
+        title: '灯头图片 · ' + (variant.lamps || '未填灯头数') + ' 灯',
+        wide: true,
+        body: grid,
+        actions: [
+          {
+            label: '完成', cls: 'primary',
+            onClick: ({ close }) => { close(); paint() },
+          },
+        ],
+      })
+    }
+
+    function lampCard(group, variant) {
       if (!Array.isArray(variant.images)) variant.images = []
       const card = el('div', { class: 'vlamp-card' })
 
@@ -1153,11 +1221,13 @@ function collectionModule(root, cfg) {
         oninput: (e) => { variant.lamps = e.target.value },
       })
 
-      const shots = el('div', { class: 'vlamp-shots' })
-      variant.images.forEach((image, i) => shots.append(thumb(variant, image, i)))
-      const file = uploader('image', (url) => { variant.images.push({ src: url, alt: '' }); paint() }, 'product')
-      const addImg = el('button', { class: 'btn ghost small', type: 'button', onclick: () => file.click() }, '+ 图片')
-      shots.append(addImg, file)
+      const preview = el('button', { class: 'vlamp-preview', type: 'button', onclick: () => openImages(variant) })
+      if (variant.images.length) {
+        preview.append(el('img', { src: previewSrc(variant.images[0].src), alt: '', loading: 'lazy' }))
+        if (variant.images.length > 1) preview.append(el('span', { class: 'vlamp-badge' }, '+' + (variant.images.length - 1)))
+      } else {
+        preview.append(el('span', { class: 'vlamp-empty' }, '无图'))
+      }
 
       const foot = el('div', { class: 'vlamp-foot' },
         el('span', { class: 'vlamp-count' }, variant.images.length + ' 张图'),
@@ -1170,7 +1240,7 @@ function collectionModule(root, cfg) {
           },
         }, '删除'))
 
-      card.append(el('div', { class: 'vlamp-head' }, lamps), shots, foot)
+      card.append(el('div', { class: 'vlamp-head' }, lamps), preview, foot)
       return card
     }
 
@@ -1245,7 +1315,16 @@ function collectionModule(root, cfg) {
           })),
         el('button', {
           class: 'btn danger small', type: 'button', title: '删除这个尺寸（连同它的灯头和图片）',
-          onclick: () => {
+          onclick: async () => {
+            const label = sizeText(current)
+            const count = current.variants.length
+            const ok = await confirmDialog({
+              title: '删除尺寸',
+              text: '将删除尺寸「' + label + '」及其下的 ' + count + ' 个灯头与全部图片。',
+              confirmLabel: '删除',
+              danger: true,
+            })
+            if (!ok) return
             current.variants.forEach((v) => {
               const at = list.indexOf(v)
               if (at >= 0) list.splice(at, 1)
@@ -1285,18 +1364,68 @@ function collectionModule(root, cfg) {
       left.append(imageField(imgField.label, draft[imgField.name], (v) => { draft[imgField.name] = v }, 'image', imgField.profile || 'image'))
     } else if (cfg.fields.some((f) => f.type === 'variants')) {
       const cover = el('div', { class: 'field' })
-      cover.append(el('span', { class: 'field-label' }, '封面（自动取第一个尺寸的第一张）'))
+      cover.append(el('span', { class: 'field-label' }, '封面（默认取第一个尺寸的第一张）'))
       const thumb = el('div', { class: 'cover-thumb' })
-      const paintCover = () => {
-        const first = (draft.variants || []).filter((v) => v.images && v.images.length)[0]
-        thumb.innerHTML = ''
-        if (first) thumb.append(el('img', { src: previewSrc(first.images[0].src), alt: '' }))
-        else thumb.append(el('span', { class: 'mono dim' }, '还没有图片'))
+
+      const allImages = () => {
+        const out = []
+        const seen = new Set()
+        ;(draft.variants || []).forEach((v) => {
+          ;(v.images || []).forEach((image) => {
+            if (image && image.src && !seen.has(image.src)) { seen.add(image.src); out.push(image) }
+          })
+        })
+        return out
       }
+
+      const paintCover = () => {
+        const chosen = draft.image
+        const first = allImages()[0]
+        thumb.innerHTML = ''
+        if (chosen || first) {
+          thumb.append(el('img', { src: previewSrc(chosen || first.src), alt: '' }))
+        } else {
+          thumb.append(el('span', { class: 'mono dim' }, '还没有图片'))
+        }
+      }
+
+      const pickCover = () => {
+        const images = allImages()
+        const grid = el('div', { class: 'cover-pick' })
+        if (!images.length) grid.append(el('p', { class: 'hint' }, '这个型号还没有图片，先给某个灯头添加图片。'))
+        images.forEach((image) => {
+          const b = el('button', {
+            class: 'cover-pick-item' + (draft.image === image.src ? ' is-on' : ''),
+            type: 'button', title: '设为封面',
+            onclick: () => {
+              draft.image = image.src
+              paintCover()
+              close()
+            },
+          })
+          b.append(el('img', { src: previewSrc(image.src), alt: '', loading: 'lazy' }))
+          grid.append(b)
+        })
+        const modal = openModal({
+          title: '选择封面',
+          wide: true,
+          body: grid,
+          actions: [
+            { label: '取消', cls: 'ghost', onClick: ({ close }) => close() },
+            {
+              label: '用第一张', cls: 'ghost',
+              onClick: ({ close }) => { draft.image = ''; paintCover(); close() },
+            },
+          ],
+        })
+        const close = modal.close
+      }
+
+      const pickBtn = el('button', { class: 'btn ghost small', type: 'button', onclick: pickCover }, '从图库选择')
       paintCover()
-      thumb.dataset.refresh = '1'
       left.append(cover)
       left.append(thumb)
+      left.append(pickBtn)
       draft.__paintCover = paintCover
     }
 
@@ -1358,6 +1487,7 @@ function collectionModule(root, cfg) {
             try {
               const payload = {}
               cfg.fields.forEach((f) => { payload[f.name] = draft[f.name] })
+              if (cfg.fields.some((f) => f.type === 'variants')) payload.image = draft.image || ''
               payload.groupIds = Array.from(parts.tags)
               payload.displayed = false
               await api(apiBase, { method: 'POST', body: payload })
@@ -1385,6 +1515,8 @@ function collectionModule(root, cfg) {
               const payload = {}
               cfg.fields.forEach((f) => { if (f.type !== 'variants') payload[f.name] = draft[f.name] })
               if (draft.variants) payload.variants = draft.variants
+              /* the cover is chosen from the model's own images, not typed */
+              if (cfg.fields.some((f) => f.type === 'variants')) payload.image = draft.image || ''
               if (cfg.groupTags) payload.groupIds = Array.from(parts.tags)
               payload.displayed = parts.shown.checked
               await api(apiBase + '/' + row.id, { method: 'PUT', body: payload })
@@ -1421,7 +1553,7 @@ function collectionModule(root, cfg) {
       ],
     })
 
-    const imgName = cfg.fields.find((f) => f.type === 'image').name
+    const imgName = cfg.coverField || (cfg.fields.find((f) => f.type === 'image') || {}).name || 'image'
     const countLine = (data) => '仓库中共 ' + data.total + ' 个 · 第 ' + data.page + '/' + data.pages + ' 页 · 已选 ' + sel.size
 
     const load = async () => {

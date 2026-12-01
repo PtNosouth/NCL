@@ -787,3 +787,74 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--brass); outline-
   .vsize-inputs > .btn { margin-left: 0 }
   .vsize-field input { width: 110px }
 }
+
+/* ── lamp card: one preview, images open in a modal ───────────────────────── */
+.vlamp-preview {
+  position: relative;
+  display: grid; place-items: center;
+  width: 100%; height: 92px;
+  padding: 0;
+  border: 1px solid var(--line); border-radius: 7px;
+  background: #080706;
+  overflow: hidden;
+  cursor: pointer;
+}
+.vlamp-preview img { width: 100%; height: 100%; object-fit: contain }
+.vlamp-preview:hover { border-color: rgba(199, 163, 102, .5) }
+.vlamp-badge {
+  position: absolute; right: 6px; bottom: 6px;
+  padding: 1px 7px; border-radius: 999px;
+  background: rgba(8, 7, 6, .82); border: 1px solid var(--line);
+  font-family: var(--mono); font-size: 9.5px; color: var(--brass);
+}
+.vlamp-empty { font-family: var(--mono); font-size: 10px; color: var(--ink-3) }
+
+/* the modal with one lamp count's photographs */
+.lamp-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+}
+.lamp-image {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #080706;
+  overflow: hidden;
+}
+.lamp-image img { width: 100%; height: 100%; object-fit: cover; display: block }
+.lamp-image-x {
+  position: absolute; top: 0; right: 0;
+  width: 20px; height: 20px;
+  border: 0; border-radius: 0 0 0 8px;
+  background: rgba(8, 7, 6, .82); color: #e0806a;
+  font-size: 13px; line-height: 1; cursor: pointer;
+}
+.lamp-image-x:hover { background: rgba(224, 128, 106, .28) }
+.lamp-image-n {
+  position: absolute; left: 6px; bottom: 5px;
+  font-family: var(--mono); font-size: 9px; color: rgba(239, 232, 219, .7);
+}
+.lamp-image-add {
+  aspect-ratio: 4 / 5;
+  border: 1px dashed rgba(199, 163, 102, .4); border-radius: 8px;
+  background: none; color: var(--brass);
+  font: inherit; font-size: 12px; cursor: pointer;
+}
+.lamp-image-add:hover { background: rgba(199, 163, 102, .08) }
+
+/* cover picker */
+.cover-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px }
+.cover-pick-item {
+  padding: 0; aspect-ratio: 4 / 5;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #080706; overflow: hidden; cursor: pointer;
+}
+.cover-pick-item img { width: 100%; height: 100%; object-fit: cover; display: block }
+.cover-pick-item:hover { border-color: rgba(199, 163, 102, .5) }
+.cover-pick-item.is-on { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass) inset }
+
+/* the batch dialog's tool row */
+.del-tools { display: flex; gap: 8px; align-items: center }
+.del-tools .search { flex: 1 1 auto; min-width: 0 }
+.del-tools .btn { flex: 0 0 auto; white-space: nowrap }
