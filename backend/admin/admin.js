@@ -1084,10 +1084,45 @@ function collectionModule(root, cfg) {
     load()
   }
 
-  /* ── variants: one row per size + lamp count, each with its own photographs ── */
+  /* ── variants: sizes across the top, the lamp counts of the chosen size as cards ──
+     The two measurements are plain numbers; the site decides how they are written
+     (1080 + 1160 becomes "∅1080 · H1160"). */
   function variantsEditor(list) {
     const wrap = el('div', { class: 'variants' })
-    const rows = el('div', { class: 'variant-rows' })
+    const tabs = el('div', { class: 'vsize-tabs' })
+    const panel = el('div', { class: 'vsize-panel' })
+    let activeKey = null
+
+    const keyOf = (v) => (v.diameter || '') + '|' + (v.height || '')
+    /* 1080 + 1160 -> "∅1080 · H1160"; anything that is not a plain number stays as typed */
+    const sizeText = (group) => {
+      const num = (v) => /^\d+(\.\d+)?$/.test(v)
+      const d = String(group.diameter || '').trim()
+      const h = String(group.height || '').trim()
+      const parts = []
+      if (d) parts.push(num(d) ? '∅' + d : d)
+      if (h) parts.push(num(h) ? 'H' + h : h)
+      return parts.join(' · ') || '未命名尺寸'
+    }
+
+    function groups() {
+      const out = []
+      const seen = new Map()
+      list.forEach((v) => {
+        const k = keyOf(v)
+        if (!seen.has(k)) { seen.set(k, { key: k, diameter: v.diameter || '', height: v.height || '', variants: [] }); out.push(seen.get(k)) }
+        seen.get(k).variants.push(v)
+      })
+      return out
+    }
+
+    function ensureActive(groupList) {
+      if (!groupList.length) { activeKey = null; return null }
+      const hit = groupList.find((g) => g.key === activeKey)
+      if (hit) return hit
+      activeKey = groupList[0].key
+      return groupList[0]
+    }
 
     function thumb(variant, image, index) {
       const box = el('div', { class: 'variant-thumb' })
@@ -1100,80 +1135,137 @@ function collectionModule(root, cfg) {
       return box
     }
 
-    function paint() {
-      rows.innerHTML = ''
-      if (!list.length) {
-        rows.append(el('p', { class: 'hint' }, '还没有尺寸。一个型号可以有很多尺寸；同一个直径+高度可以有多个灯头数，每个灯头数可以有多张图片。'))
-      }
-      list.forEach((variant, i) => {
-        if (!Array.isArray(variant.images)) variant.images = []
-        const row = el('div', { class: 'variant-row' })
+    function lampCard(group, variant, indexInGroup) {
+      if (!Array.isArray(variant.images)) variant.images = []
+      const card = el('div', { class: 'vlamp-card' })
 
-        const sync = () => {
-          variant.size = [variant.diameter, variant.height].filter(Boolean).join(' · ')
-        }
-        const head = el('div', { class: 'variant-head' },
-          el('input', {
-            class: 'variant-size', type: 'text', value: variant.diameter || '',
-            placeholder: '直径，例如 ∅1080',
-            title: '直径（自由填写，例如 ∅1080 或 W240）',
-            oninput: (e) => { variant.diameter = e.target.value; sync() },
-          }),
-          el('input', {
-            class: 'variant-size', type: 'text', value: variant.height || '',
-            placeholder: '高度，例如 H1160',
-            title: '高度（自由填写，例如 H1160）',
-            oninput: (e) => { variant.height = e.target.value; sync() },
-          }),
-          el('input', {
-            class: 'variant-lamps', type: 'text', value: variant.lamps || '',
-            placeholder: '灯头数，例如 12+12',
-            title: '同一个直径+高度可以有多行，分别是不同的灯头数',
-            oninput: (e) => { variant.lamps = e.target.value },
-          }),
-          el('span', { class: 'variant-actions' },
-            el('button', {
-              class: 'btn ghost small', type: 'button', title: '同尺寸再加一个灯头',
-              onclick: () => {
-                list.splice(i + 1, 0, {
-                  id: '', diameter: variant.diameter || '', height: variant.height || '',
-                  size: variant.size || '', lamps: '', images: [],
-                })
-                paint()
-              },
-            }, '同尺寸+灯头'),
-            el('button', { class: 'btn ghost small', type: 'button', title: '上移',
-              onclick: () => { if (i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); paint() } } }, '↑'),
-            el('button', { class: 'btn ghost small', type: 'button', title: '下移',
-              onclick: () => { if (i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); paint() } } }, '↓'),
-            el('button', { class: 'btn danger small', type: 'button', title: '删除这个尺寸',
-              onclick: () => { list.splice(i, 1); paint() } }, '删除')))
-
-        const shots = el('div', { class: 'variant-shots' })
-        variant.images.forEach((image, k) => shots.append(thumb(variant, image, k)))
-
-        const file = uploader('image', (url) => {
-          variant.images.push({ src: url, alt: '' })
-          paint()
-        }, 'product')
-        const add = el('button', {
-          class: 'btn ghost small', type: 'button',
-          onclick: () => file.click(),
-        }, '+ 添加图片')
-        shots.append(add, file)
-
-        row.append(head, shots)
-        rows.append(row)
+      const lamps = el('input', {
+        class: 'vlamp-input', type: 'text', inputmode: 'numeric',
+        value: variant.lamps || '', placeholder: '灯头数，例如 12 或 12+12',
+        oninput: (e) => { variant.lamps = e.target.value },
       })
+
+      const shots = el('div', { class: 'vlamp-shots' })
+      variant.images.forEach((image, i) => shots.append(thumb(variant, image, i)))
+      const file = uploader('image', (url) => { variant.images.push({ src: url, alt: '' }); paint() }, 'product')
+      const addImg = el('button', { class: 'btn ghost small', type: 'button', onclick: () => file.click() }, '+ 图片')
+      shots.append(addImg, file)
+
+      const foot = el('div', { class: 'vlamp-foot' },
+        el('span', { class: 'vlamp-count' }, variant.images.length + ' 张图'),
+        el('button', {
+          class: 'btn danger small', type: 'button', title: '删除这个灯头数',
+          onclick: () => {
+            const at = list.indexOf(variant)
+            if (at >= 0) list.splice(at, 1)
+            paint()
+          },
+        }, '删除'))
+
+      card.append(el('div', { class: 'vlamp-head' }, lamps), shots, foot)
+      return card
     }
 
-    const addRow = el('button', {
-      class: 'btn ghost', type: 'button',
-      onclick: () => { list.push({ id: '', size: '', lamps: '', images: [] }); paint() },
-    }, '+ 添加尺寸')
+    /* the size input changed: the tab label follows it, without a repaint */
+    let currentGroup = null
+    function retitle() {
+      if (!currentGroup) return
+      const tab = tabs.querySelector('.vsize-tab.is-on')
+      if (!tab) return
+      tab.textContent = sizeText(currentGroup)
+      tab.append(el('i', {}, String(currentGroup.variants.length)))
+      activeKey = currentGroup.key = keyOf(currentGroup)
+      tab.setAttribute('data-key', activeKey)
+    }
+
+    function paint() {
+      const groupList = groups()
+      const current = ensureActive(groupList)
+
+      tabs.innerHTML = ''
+      wrap.dataset.left = String(list.length)
+
+      groupList.forEach((g) => {
+        tabs.append(el('button', {
+          class: 'vsize-tab' + (current && g.key === current.key ? ' is-on' : ''),
+          type: 'button', 'data-key': g.key,
+          onclick: () => { activeKey = g.key; paint() },
+        }, sizeText(g), el('i', {}, String(g.variants.length))))
+      })
+
+      tabs.append(el('button', {
+        class: 'vsize-add', type: 'button', title: '添加尺寸',
+        onclick: () => {
+          const fresh = { id: '', diameter: '', height: '', size: '', lamps: '', images: [] }
+          list.push(fresh)
+          activeKey = keyOf(fresh)
+          paint()
+        },
+      }, '+'))
+
+      panel.innerHTML = ''
+      currentGroup = current
+      if (!current) {
+        panel.append(el('p', { class: 'hint' }, '还没有尺寸。点右上角的 + 添加一个尺寸，再为它添加灯头数和图片。'))
+        return
+      }
+
+      const num = (value) => String(value || '').replace(/^∅\s*/, '').replace(/^h\s*/i, '')
+
+      const inputs = el('div', { class: 'vsize-inputs' },
+        el('label', { class: 'vsize-field' },
+          el('span', {}, '直径 (mm)'),
+          el('input', {
+            class: 'variant-size', type: 'text', inputmode: 'numeric', value: num(current.diameter),
+            placeholder: '例如 1080',
+            oninput: (e) => {
+              current.diameter = e.target.value
+              current.variants.forEach((v) => { v.diameter = e.target.value; v.size = '' })
+              retitle()
+            },
+          })),
+        el('label', { class: 'vsize-field' },
+          el('span', {}, '高度 (mm)'),
+          el('input', {
+            class: 'variant-size', type: 'text', inputmode: 'numeric', value: num(current.height),
+            placeholder: '例如 1160',
+            oninput: (e) => {
+              current.height = e.target.value
+              current.variants.forEach((v) => { v.height = e.target.value; v.size = '' })
+              retitle()
+            },
+          })),
+        el('button', {
+          class: 'btn danger small', type: 'button', title: '删除这个尺寸（连同它的灯头和图片）',
+          onclick: () => {
+            current.variants.forEach((v) => {
+              const at = list.indexOf(v)
+              if (at >= 0) list.splice(at, 1)
+            })
+            activeKey = null
+            paint()
+          },
+        }, '删除尺寸'))
+
+      const grid = el('div', { class: 'vlamp-grid' })
+      current.variants.forEach((v) => grid.append(lampCard(current, v)))
+
+      const addLamp = el('button', {
+        class: 'vlamp-add', type: 'button',
+        onclick: () => {
+          list.push({
+            id: '', diameter: current.diameter, height: current.height, size: '',
+            lamps: '', images: [],
+          })
+          paint()
+        },
+      }, '+ 添加灯头')
+
+      panel.append(inputs, el('span', { class: 'vsize-label' }, '灯头数 / 图片'), grid, addLamp)
+    }
 
     paint()
-    wrap.append(rows, addRow)
+    wrap.append(tabs, panel)
     return wrap
   }
 

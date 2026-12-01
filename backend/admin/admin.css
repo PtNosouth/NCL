@@ -696,3 +696,94 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--brass); outline-
   .variant-head { grid-template-columns: 1fr 1fr; }
   .variant-actions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap }
 }
+
+/* ── product variants: sizes on top, lamp counts as cards ─────────────────── */
+.vsize-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px }
+
+.vsize-tab {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #0d0b0a; color: var(--ink-2);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+  transition: border-color .2s, color .2s, background .2s;
+}
+.vsize-tab i {
+  font-style: normal; font-family: var(--mono); font-size: 9.5px;
+  color: var(--ink-3); border: 1px solid var(--line-soft);
+  border-radius: 999px; padding: 1px 6px;
+}
+.vsize-tab:hover { color: var(--ink); border-color: rgba(199, 163, 102, .45) }
+.vsize-tab.is-on {
+  color: var(--brass); border-color: rgba(199, 163, 102, .6);
+  background: rgba(199, 163, 102, .08);
+}
+.vsize-tab.is-on i { color: var(--brass); border-color: rgba(199, 163, 102, .4) }
+
+.vsize-add {
+  width: 34px; height: 34px;
+  border: 1px dashed rgba(199, 163, 102, .45); border-radius: 8px;
+  background: none; color: var(--brass);
+  font-size: 18px; line-height: 1; cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.vsize-add:hover { background: rgba(199, 163, 102, .1); border-color: var(--brass) }
+
+.vsize-panel {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0f0d0b;
+}
+
+.vsize-inputs { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end }
+.vsize-field { display: grid; gap: 5px; font-family: var(--mono); font-size: 9.5px;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--ink-3) }
+.vsize-field input {
+  width: 130px; padding: 9px 11px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: #0a0908; color: var(--ink); font: inherit; font-size: 13px;
+  letter-spacing: 0; text-transform: none;
+}
+.vsize-field input:focus { outline: none; border-color: rgba(199, 163, 102, .55) }
+.vsize-inputs > .btn { margin-left: auto }
+
+.vsize-label {
+  display: block; margin: 16px 0 8px;
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.vlamp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px }
+
+.vlamp-card {
+  display: grid; gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line-soft); border-radius: 9px;
+  background: #0b0a08;
+}
+.vlamp-input {
+  width: 100%; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 7px;
+  background: #080706; color: var(--ink); font: inherit; font-size: 13px;
+}
+.vlamp-input:focus { outline: none; border-color: rgba(199, 163, 102, .55) }
+
+.vlamp-shots { display: flex; flex-wrap: wrap; gap: 6px; align-items: center }
+.vlamp-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+.vlamp-count { font-family: var(--mono); font-size: 10px; color: var(--ink-3) }
+
+.vlamp-add {
+  margin-top: 10px;
+  width: 100%; padding: 10px;
+  border: 1px dashed rgba(199, 163, 102, .35); border-radius: 9px;
+  background: none; color: var(--brass);
+  font: inherit; font-size: 12px; cursor: pointer;
+  transition: background .2s, border-color .2s;
+}
+.vlamp-add:hover { background: rgba(199, 163, 102, .07); border-color: var(--brass) }
+
+@media (max-width: 700px) {
+  .vsize-inputs > .btn { margin-left: 0 }
+  .vsize-field input { width: 110px }
+}

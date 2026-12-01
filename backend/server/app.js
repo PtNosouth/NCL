@@ -101,7 +101,7 @@ function normaliseContent(data) {
         const parts = String(v.size || '').split('·').map((x) => x.trim()).filter(Boolean)
         const height = parts.filter((x) => /^h/i.test(x)).join(' · ')
         const diameter = parts.filter((x) => !/^h/i.test(x)).join(' · ')
-        return { ...v, diameter, height }
+        return { ...v, diameter: plainValue(diameter), height: plainValue(height) }
       }),
     }
     return p
@@ -378,6 +378,26 @@ function cleanGroup(g) {
     note: str(g.note, 300),
   }
 }
+/* 1080 + 1160 -> "∅1080 · H1160". A value that is not a plain number is kept as typed
+   (older rows carry labels such as "L1600 · W240"), so nothing is lost on the way in. */
+function sizeLabel(diameter, height) {
+  const num = (v) => /^\d+(\.\d+)?$/.test(v)
+  const d = str(diameter, 60).trim()
+  const h = str(height, 60).trim()
+  const parts = []
+  if (d) parts.push(num(d) ? '∅' + d : d)
+  if (h) parts.push(num(h) ? 'H' + h : h)
+  return parts.join(' · ')
+}
+
+/* the inputs show numbers: strip the symbol the old labels carried */
+function plainValue(value) {
+  const v = str(value, 60).trim()
+  if (/^∅\s*\d+(\.\d+)?$/.test(v)) return v.replace(/^∅\s*/, '')
+  if (/^h\s*\d+(\.\d+)?$/i.test(v)) return v.replace(/^h\s*/i, '')
+  return v
+}
+
 function cleanProduct(p, prev) {
   const base = prev || {}
   const raw = p || {}
@@ -400,14 +420,17 @@ function cleanProduct(p, prev) {
       })
       .filter(Boolean)
       .slice(0, 12)
-    const diameter = str(item.diameter, 60)
-    const height = str(item.height, 60)
+    /* stored as plain numbers; the symbols belong to the composed label only */
+    const diameter = plainValue(item.diameter)
+    const height = plainValue(item.height)
+    /* keep legacy labels that arrive without the two numbers */
+    const label = sizeLabel(diameter, height) || str(item.size, 120)
     return {
       id: str(item.id, 40) || randomId('v'),
       /* the two measurements are the source; size is what every page shows */
       diameter,
       height,
-      size: str([diameter, height].filter(Boolean).join(' · '), 120) || str(item.size, 120),
+      size: label,
       lamps: str(item.lamps, 60),
       images,
     }
