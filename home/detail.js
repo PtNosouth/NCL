@@ -174,6 +174,8 @@
     document.title = view.docTitle
     bindContacts(view)
     bindViewer()
+    /* the copy above was injected after i18n booted: let it translate the new nodes */
+    if (typeof window.NCLreapplyLang === 'function') window.NCLreapplyLang()
     var meta = document.querySelector('meta[name="description"]')
     if (meta) meta.setAttribute('content', view.title + ' — ' + (view.spec || '') + '. NCL 新构思, made to order in Guangdong.')
   }

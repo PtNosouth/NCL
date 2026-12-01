@@ -122,49 +122,6 @@
     })
     var stat = document.querySelector('.col-hero-meta b')
     if (stat) stat.textContent = String(items.length)
-    var sub = document.querySelector('.col-hero-sub')
-    if (sub) sub.textContent = sub.textContent.replace(/\b\d+\s+projects?\b/gi, items.length + (items.length === 1 ? ' project' : ' projects'))
-  }
-
-  /* ── the product families ────────────────────────────────────────────── */
-  function renderProducts(data) {
-    if (!data.groups || !data.groups.length) return
-    var rail = document.querySelector('.col-rail-links')
-    var main = document.getElementById('col-main')
-    if (!main) return
-
-    /* a product can carry several group tags: it is listed under each of them */
-    var byGroup = {}
-    data.products.forEach(function (p) {
-      var ids = (p.groupIds && p.groupIds.length) ? p.groupIds : (p.groupId ? [p.groupId] : [])
-      ids.forEach(function (id) { (byGroup[id] = byGroup[id] || []).push(p) })
-    })
-
-    if (rail) {
-      rail.innerHTML = ''
-      data.groups.forEach(function (g, i) {
-        var a = el('a', { href: '#' + g.anchor, 'data-family': g.id })
-        if (i === 0) a.className = 'is-on'
-        a.innerHTML = esc(g.title) + '<i>' + (byGroup[g.id] || []).length + '</i>'
-        rail.appendChild(a)
-      })
-    }
-
-    /* the hero was written for the first catalogue: keep its numbers true */
-    var stats = document.querySelectorAll('.col-hero-meta b')
-    if (stats.length >= 2) {
-      stats[0].textContent = String(data.products.length)
-      stats[1].textContent = String(data.groups.length)
-    }
-    var sub = document.querySelector('.col-hero-sub')
-    if (sub) {
-      var words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
-      var fam = words[data.groups.length] ? words[data.groups.length] : String(data.groups.length)
-      sub.innerHTML = sub.innerHTML
-        .replace(/\b(?:five|six|seven|eight|nine|ten|\d+)\s+families/gi, fam + ' families')
-        .replace(/\b\d+\s+plates\b/gi, data.products.length + ' plates')
-    }
-
     main.innerHTML = ''
     data.groups.forEach(function (g, i) {
       var items = byGroup[g.id] || []

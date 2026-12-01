@@ -194,4 +194,6 @@ python backend\deploy\pack.py 20261122a
 - 后端**不加 npm 依赖**；前端**不加构建步骤**（这样部署就是拷文件，出问题也能直接看源码）
 - 任何改动的资源都要替换 `?v=<stamp>`，否则用户拿不到新版
 - 视觉/动效改动先读 [`home/README.md`](home/README.md)，那里记录了每个动效的数值与取舍
+- 语言切换是 `home/i18n.js` 里的手写字典（英文原文 → 中/阿），没有机器翻译；
+  新增文案用 `backend/server/tools/i18n-scan.js` 检测并生成词条（见 server/README）
 - 内容改动走后台；`content.json` 现在是导出快照，直接改它不会影响数据库（要用 `db-cli.js import --force` 显式导入）

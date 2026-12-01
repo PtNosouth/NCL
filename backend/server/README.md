@@ -79,3 +79,26 @@ systemctl stop ncl-api && tar -xzf ncl-data-YYYY-MM-DD.tgz -C /var/www && system
 Both collections carry `displayed` (on the site) and `displayOrder` (its position there).
 The public bundle only ever contains the displayed rows, in order. Old rows without the
 field are migrated to `displayed: true` on load, keeping their original order.
+
+## Copy audit (translations)
+
+`tools/i18n-scan.js` walks the public pages, works out which language every string is
+written in, and compares that with the dictionary in `home/i18n.js`:
+
+```bash
+NCL_BASE=https://nclzs.com node backend/server/tools/i18n-scan.js          # report, exit 1 if any gap
+NCL_BASE=https://nclzs.com node backend/server/tools/i18n-scan.js --json report.json
+node backend/server/tools/i18n-scan.js --write backend/server/tools/i18n-new.json
+```
+
+- **English UI copy with no entry** → listed as missing; add `"source": ["中文", "العربية"]`
+  to `tools/i18n-new.json` and run `--write` to merge it into the machine-owned block of
+  `home/i18n.js`.
+- **Strings already written in zh/ar** → reported separately: that is content typed in
+  that language, it cannot be keyed by an English source and is never auto-written.
+- **Content from the API** (models, sizes, alt text, project names) is filtered out with
+  `/api/site`; it is translated only when an exact dictionary entry happens to exist.
+
+The dictionary is a hand-written map — there is no machine translation and no network
+call at runtime. `i18n.js` also re-applies itself after `site.js` / `detail.js` paint
+their markup, so JS-injected copy is covered too.
