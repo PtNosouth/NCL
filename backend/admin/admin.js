@@ -1103,24 +1103,45 @@ function collectionModule(root, cfg) {
     function paint() {
       rows.innerHTML = ''
       if (!list.length) {
-        rows.append(el('p', { class: 'hint' }, '还没有尺寸。一个型号可以有很多尺寸，每个尺寸可以有不同的灯头数与多张图片。'))
+        rows.append(el('p', { class: 'hint' }, '还没有尺寸。一个型号可以有很多尺寸；同一个直径+高度可以有多个灯头数，每个灯头数可以有多张图片。'))
       }
       list.forEach((variant, i) => {
         if (!Array.isArray(variant.images)) variant.images = []
         const row = el('div', { class: 'variant-row' })
 
+        const sync = () => {
+          variant.size = [variant.diameter, variant.height].filter(Boolean).join(' · ')
+        }
         const head = el('div', { class: 'variant-head' },
           el('input', {
-            class: 'variant-size', type: 'text', value: variant.size || '',
-            placeholder: '尺寸，例如 ∅1080 · H1160',
-            oninput: (e) => { variant.size = e.target.value },
+            class: 'variant-size', type: 'text', value: variant.diameter || '',
+            placeholder: '直径，例如 ∅1080',
+            title: '直径（自由填写，例如 ∅1080 或 W240）',
+            oninput: (e) => { variant.diameter = e.target.value; sync() },
+          }),
+          el('input', {
+            class: 'variant-size', type: 'text', value: variant.height || '',
+            placeholder: '高度，例如 H1160',
+            title: '高度（自由填写，例如 H1160）',
+            oninput: (e) => { variant.height = e.target.value; sync() },
           }),
           el('input', {
             class: 'variant-lamps', type: 'text', value: variant.lamps || '',
             placeholder: '灯头数，例如 12+12',
+            title: '同一个直径+高度可以有多行，分别是不同的灯头数',
             oninput: (e) => { variant.lamps = e.target.value },
           }),
           el('span', { class: 'variant-actions' },
+            el('button', {
+              class: 'btn ghost small', type: 'button', title: '同尺寸再加一个灯头',
+              onclick: () => {
+                list.splice(i + 1, 0, {
+                  id: '', diameter: variant.diameter || '', height: variant.height || '',
+                  size: variant.size || '', lamps: '', images: [],
+                })
+                paint()
+              },
+            }, '同尺寸+灯头'),
             el('button', { class: 'btn ghost small', type: 'button', title: '上移',
               onclick: () => { if (i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); paint() } } }, '↑'),
             el('button', { class: 'btn ghost small', type: 'button', title: '下移',

@@ -92,6 +92,18 @@ function normaliseContent(data) {
         }],
       }
     }
+    /* a size used to be one free-text label: split it into diameter / height once */
+    p = {
+      ...p,
+      variants: (p.variants || []).map((v) => {
+        /* only split when neither box is filled yet (the database returns '' for new columns) */
+        if ((v.diameter || '') !== '' || (v.height || '') !== '') return v
+        const parts = String(v.size || '').split('·').map((x) => x.trim()).filter(Boolean)
+        const height = parts.filter((x) => /^h/i.test(x)).join(' · ')
+        const diameter = parts.filter((x) => !/^h/i.test(x)).join(' · ')
+        return { ...v, diameter, height }
+      }),
+    }
     return p
   })
   out.products = out.products.map((p, i) => cleanProduct({
@@ -388,9 +400,14 @@ function cleanProduct(p, prev) {
       })
       .filter(Boolean)
       .slice(0, 12)
+    const diameter = str(item.diameter, 60)
+    const height = str(item.height, 60)
     return {
       id: str(item.id, 40) || randomId('v'),
-      size: str(item.size, 120),
+      /* the two measurements are the source; size is what every page shows */
+      diameter,
+      height,
+      size: str([diameter, height].filter(Boolean).join(' · '), 120) || str(item.size, 120),
       lamps: str(item.lamps, 60),
       images,
     }

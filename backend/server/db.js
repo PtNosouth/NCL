@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS product_variants (
   id         TEXT PRIMARY KEY,
   product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   size       TEXT,
+  diameter   TEXT,
+  height     TEXT,
   lamps      TEXT,
   sort       INTEGER NOT NULL DEFAULT 0
 );
@@ -185,6 +187,17 @@ const parseJSON = (value, fallback) => {
 }
 const toJSON = (value) => JSON.stringify(value == null ? [] : value)
 
+/* CREATE TABLE IF NOT EXISTS does not add columns to a table that already exists */
+function ensureColumns(db) {
+  const cols = db.prepare('PRAGMA table_info(product_variants)').all().map((c) => c.name)
+  for (const [name, type] of [['diameter', 'TEXT'], ['height', 'TEXT']]) {
+    if (!cols.includes(name)) {
+      db.exec('ALTER TABLE product_variants ADD COLUMN ' + name + ' ' + type)
+      console.log('[db] added product_variants.' + name)
+    }
+  }
+}
+
 function open(dbFile) {
   if (!DatabaseSync) {
     throw new Error('node:sqlite is unavailable; this build of Node is ' + process.version + ' (need >= 22.5)')
@@ -195,6 +208,7 @@ function open(dbFile) {
   db.exec('PRAGMA synchronous = FULL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
+  ensureColumns(db)
   return db
 }
 
@@ -248,7 +262,14 @@ function readAll(db) {
   const variantsByProduct = new Map()
   for (const v of db.prepare('SELECT * FROM product_variants ORDER BY product_id, sort').all()) {
     if (!variantsByProduct.has(v.product_id)) variantsByProduct.set(v.product_id, [])
-    variantsByProduct.get(v.product_id).push({ id: v.id, size: v.size || '', lamps: v.lamps || '', images: [] })
+    variantsByProduct.get(v.product_id).push({
+      id: v.id,
+      size: v.size || '',
+      diameter: v.diameter || '',
+      height: v.height || '',
+      lamps: v.lamps || '',
+      images: [],
+    })
   }
   for (const img of db.prepare('SELECT * FROM variant_images ORDER BY variant_id, sort').all()) {
     for (const list of variantsByProduct.values()) {
@@ -395,8 +416,8 @@ function replaceAll(db, content) {
 
       ;(p.variants || []).forEach((v, vi) => {
         const vid = v.id || (p.id + '-v' + vi)
-        run('INSERT INTO product_variants (id, product_id, size, lamps, sort) VALUES (?, ?, ?, ?, ?)',
-          vid, p.id, v.size || '', v.lamps || '', vi)
+        run('INSERT INTO product_variants (id, product_id, size, diameter, height, lamps, sort) VALUES (?, ?, ?, ?, ?, ?, ?)',
+          vid, p.id, v.size || '', v.diameter || '', v.height || '', v.lamps || '', vi)
         ;(v.images || []).forEach((img, ii) => {
           run('INSERT INTO variant_images (variant_id, src, alt, sort) VALUES (?, ?, ?, ?)',
             vid, img.src || '', img.alt || '', ii)

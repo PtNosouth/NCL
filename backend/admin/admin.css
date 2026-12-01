@@ -643,7 +643,11 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--brass); outline-
   background: #0f0d0b;
 }
 
-.variant-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) auto; gap: 8px; align-items: center }
+.variant-head {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, .8fr) minmax(0, .8fr) auto;
+  gap: 8px; align-items: center;
+}
 .variant-size, .variant-lamps {
   width: 100%;
   padding: 9px 11px;
@@ -690,5 +694,5 @@ input[type="checkbox"]:focus-visible { outline: 1px solid var(--brass); outline-
 
 @media (max-width: 700px) {
   .variant-head { grid-template-columns: 1fr 1fr; }
-  .variant-actions { grid-column: 1 / -1; justify-content: flex-end }
+  .variant-actions { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap }
 }

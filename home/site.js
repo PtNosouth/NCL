@@ -102,6 +102,86 @@
     })
   }
 
+  /* ── the product families ────────────────────────────────────────────── */
+  function renderProducts(data) {
+    if (!data.groups || !data.groups.length) return
+    var rail = document.querySelector('.col-rail-links')
+    var main = document.getElementById('col-main')
+    if (!main) return
+
+    /* a product can carry several group tags: it is listed under each of them */
+    var byGroup = {}
+    data.products.forEach(function (p) {
+      var ids = (p.groupIds && p.groupIds.length) ? p.groupIds : (p.groupId ? [p.groupId] : [])
+      ids.forEach(function (id) { (byGroup[id] = byGroup[id] || []).push(p) })
+    })
+
+    if (rail) {
+      rail.innerHTML = ''
+      data.groups.forEach(function (g, i) {
+        var a = el('a', { href: '#' + g.anchor, 'data-family': g.id })
+        if (i === 0) a.className = 'is-on'
+        a.innerHTML = esc(g.title) + '<i>' + (byGroup[g.id] || []).length + '</i>'
+        rail.appendChild(a)
+      })
+    }
+
+    /* the hero was written for the first catalogue: keep its numbers true */
+    var stats = document.querySelectorAll('.col-hero-meta b')
+    if (stats.length >= 2) {
+      stats[0].textContent = String(data.products.length)
+      stats[1].textContent = String(data.groups.length)
+    }
+    var sub = document.querySelector('.col-hero-sub')
+    if (sub) {
+      var words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten']
+      var fam = words[data.groups.length] ? words[data.groups.length] : String(data.groups.length)
+      sub.innerHTML = sub.innerHTML
+        .replace(/\b(?:five|six|seven|eight|nine|ten|\d+)\s+families/gi, fam + ' families')
+        .replace(/\b\d+\s+plates\b/gi, data.products.length + ' plates')
+    }
+
+    main.innerHTML = ''
+    data.groups.forEach(function (g, i) {
+      var items = byGroup[g.id] || []
+      var sec = el('section', {
+        class: 'col-family' + (i === 0 ? ' is-on' : ''),
+        id: g.anchor,
+        'data-family': g.id,
+      })
+      if (i > 0) sec.hidden = true
+
+      var head = el('header', { class: 'col-family-head' })
+      var h2 = el('h2', { class: 'col-family-title', id: g.anchor + '-title' })
+      h2.innerHTML = esc(g.title) + '<span>' + items.length + '</span>'
+      head.appendChild(h2)
+      if (g.note) {
+        var note = el('p', { class: 'col-family-note' })
+        note.textContent = g.note
+        head.appendChild(note)
+      }
+      sec.appendChild(head)
+
+      var grid = el('div', { class: 'col-grid' })
+      items.forEach(function (p, idx) {
+        /* every plate is a page of its own: product.html?id=<id> */
+        var link = el('a', {
+          class: 'plate rev', href: 'product.html?id=' + encodeURIComponent(p.id), 'data-i': String(idx),
+          'data-family': g.title, 'data-model': p.model, 'data-spec': p.spec,
+          'data-img': p.image, 'aria-label': p.alt || (g.title + ' ' + p.model + ' ' + p.spec),
+        })
+        link.innerHTML =
+          '<span class="plate-media"><img src="' + esc(p.image) + '" alt="' + esc(p.alt || '') +
+          '" width="900" height="1125" loading="lazy" decoding="async"></span>' +
+          '<span class="plate-cap"><span class="plate-model">' + esc(p.model) + '</span>' +
+          '<span class="plate-spec">' + esc(p.spec) + '</span></span>'
+        grid.appendChild(link)
+      })
+      sec.appendChild(grid)
+      main.appendChild(sec)
+    })
+  }
+
   /* ── the projects page: every card opens its own page ─────────────────── */
   function renderProjectGrid(data) {
     var grid = document.getElementById('proj-grid')
