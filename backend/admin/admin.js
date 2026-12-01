@@ -1529,6 +1529,8 @@ function collectionModule(root, cfg) {
   }
 
   /* ── pick from the repository (same card on every page) ───────────── */
+  const optsGroups = () => (typeof groups !== 'undefined' ? groups : [])
+
   async function pickRows(after) {
     const sel = new Set()
     let q = ''
@@ -1539,7 +1541,12 @@ function collectionModule(root, cfg) {
     openModal({
       title: '从' + cfg.repo.label + '添加',
       wide: true,
-      body: el('div', {}, search, info, listBox),
+      body: el('div', {},
+        cfg.groupTags && st.group
+          ? el('p', { class: 'hint' }, '选中的' + cfg.nounShort + '会加入当前分组「' +
+            (((optsGroups() || []).find((g) => g.id === st.group) || {}).title || st.group) + '」，并出现在该分组的展示区。')
+          : '',
+        search, info, listBox),
       actions: [
         { label: '取消', cls: 'ghost', onClick: ({ close }) => close() },
         {
@@ -1547,28 +1554,18 @@ function collectionModule(root, cfg) {
           onClick: async ({ close }) => {
             if (!sel.size) return toast('先选择内容', true)
             const ids = Array.from(sel)
-            const rows = ids.map((id) => rowById.get(id)).filter(Boolean)
-            await api(apiBase + '/batch', { method: 'POST', body: { action: 'show', ids } })
+            /* the pane is showing one group: the picks are added to that group, so they
+               appear in the list the person is looking at */
+            const target = cfg.groupTags ? st.group : ''
+            const body = { action: 'show', ids }
+            if (target) body.group = target
+            const res = await api(apiBase + '/batch', { method: 'POST', body })
             close()
-            /* the display pane shows one group at a time: jump to the added product's group,
-               otherwise the new row stays off screen and the add looks like it did nothing */
-            let moved = null
-            if (cfg.groupTags && rows.length) {
-              const withGroup = rows.filter((r) => (r.groupIds || []).length)
-              if (!withGroup.length) {
-                toast('已添加 ' + ids.length + ' 个，但它们没有分组，前台不会显示', true)
-                after()
-                return
-              }
-              const inCurrent = rows.some((r) => (r.groupIds || []).includes(st.group))
-              if (!inCurrent) {
-                st.group = withGroup[0].groupIds[0]
-                st.shownPage = 1
-                moved = ((groups.find((g) => g.id === st.group) || {}).title) || ''
-              }
-            }
-            toast(moved
-              ? '已添加 ' + ids.length + ' 个，已切到分组「' + moved + '」'
+            const title = target
+              ? (((groups || []).find((g) => g.id === target) || {}).title || target)
+              : ''
+            toast(target
+              ? '已添加 ' + ids.length + ' 个到分组「' + title + '」的展示区'
               : '已添加 ' + ids.length + ' 个到展示区')
             after()
           },

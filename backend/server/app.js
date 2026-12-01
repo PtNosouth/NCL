@@ -748,16 +748,26 @@ async function api(req, res, url) {
     }
     if (action === 'show' || action === 'hide') {
       const want = action === 'show'
+      /* the display pane shows one group at a time: adding from there puts the product
+         into that group as well, so it lands where the person is looking */
+      const addGroup = str(body.group, 40)
+      const groupExists = addGroup && content.groups.some((g) => g.id === addGroup)
       let nextOrder = content.products.reduce((m, p) => Math.max(m, p.displayOrder || 0), -1) + 1
       let touched = 0
+      let grouped = 0
       for (const p of content.products) {
         if (!ids.has(p.id)) continue
         if (want && p.displayed === false) p.displayOrder = nextOrder++
         p.displayed = want
+        if (want && groupExists && !(p.groupIds || []).includes(addGroup)) {
+          p.groupIds = (p.groupIds || []).concat(addGroup).slice(0, 8)
+          p.groupId = p.groupIds[0] || ''
+          grouped++
+        }
         touched++
       }
       await saveContent()
-      return sendJSON(res, 200, { ok: true, touched })
+      return sendJSON(res, 200, { ok: true, touched, grouped })
     }
     return fail(res, 400, 'unknown action')
   }
