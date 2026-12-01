@@ -1093,7 +1093,15 @@ function collectionModule(root, cfg) {
     const panel = el('div', { class: 'vsize-panel' })
     let activeKey = null
 
-    const keyOf = (v) => (v.diameter || '') + '|' + (v.height || '')
+    /* a size is identified by its numbers. While they are still empty it needs a
+       temporary identity, otherwise a second "+" would merge two blank sizes. */
+    let emptySeq = 0
+    const keyOf = (v) => {
+      const d = String(v.diameter || '').trim()
+      const h = String(v.height || '').trim()
+      if (d || h) return d + '|' + h
+      return 'empty:' + (v.__gid || '0')
+    }
     /* 1080 + 1160 -> "∅1080 · H1160"; anything that is not a plain number stays as typed */
     const sizeText = (group) => {
       const num = (v) => /^\d+(\.\d+)?$/.test(v)
@@ -1196,7 +1204,7 @@ function collectionModule(root, cfg) {
       tabs.append(el('button', {
         class: 'vsize-add', type: 'button', title: '添加尺寸',
         onclick: () => {
-          const fresh = { id: '', diameter: '', height: '', size: '', lamps: '', images: [] }
+          const fresh = { id: '', diameter: '', height: '', size: '', lamps: '', images: [], __gid: 'n' + (++emptySeq) }
           list.push(fresh)
           activeKey = keyOf(fresh)
           paint()
@@ -1220,7 +1228,7 @@ function collectionModule(root, cfg) {
             placeholder: '例如 1080',
             oninput: (e) => {
               current.diameter = e.target.value
-              current.variants.forEach((v) => { v.diameter = e.target.value; v.size = '' })
+              current.variants.forEach((v) => { v.diameter = e.target.value; v.size = ''; v.__gid = '' })
               retitle()
             },
           })),
@@ -1231,7 +1239,7 @@ function collectionModule(root, cfg) {
             placeholder: '例如 1160',
             oninput: (e) => {
               current.height = e.target.value
-              current.variants.forEach((v) => { v.height = e.target.value; v.size = '' })
+              current.variants.forEach((v) => { v.height = e.target.value; v.size = ''; v.__gid = '' })
               retitle()
             },
           })),
@@ -1253,9 +1261,10 @@ function collectionModule(root, cfg) {
       const addLamp = el('button', {
         class: 'vlamp-add', type: 'button',
         onclick: () => {
+          const gid = (current.variants[0] || {}).__gid
           list.push({
             id: '', diameter: current.diameter, height: current.height, size: '',
-            lamps: '', images: [],
+            lamps: '', images: [], __gid: gid,
           })
           paint()
         },
