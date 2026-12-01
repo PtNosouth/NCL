@@ -196,11 +196,11 @@
           '<span class="dp-zoom-hint">+</span>' +
         '</button>' +
       '</figure>' +
-      '<div class="dp-shots" id="dp-shots" hidden></div>' +
       '<div class="dp-copy">' +
         '<p class="dp-eyebrow">' + esc(view.eyebrow) + '<i aria-hidden="true"></i></p>' +
         '<h1 class="dp-title">' + esc(view.title) + '</h1>' +
         '<div class="dp-options" id="dp-options"></div>' +
+        '<div class="dp-shots" id="dp-shots" hidden></div>' +
         (view.spec ? '<p class="dp-spec">' + esc(view.spec) + '</p>' : '') +
         (view.lead ? '<p class="dp-lead">' + esc(view.lead) + '</p>' : '') +
         '<p class="dp-note">' + esc(view.note) + '</p>' +
@@ -325,11 +325,9 @@
     if (images.length < 2) {
       strip.hidden = true
       strip.innerHTML = ''
-      main.classList.remove('has-shots')
       return
     }
     strip.hidden = false
-    main.classList.add('has-shots')
     strip.innerHTML = images.map(function (im, i) {
       return '<button class="dp-shot' + (i === picked.shot ? ' is-on' : '') + '" type="button" data-shot="' + i + '">' +
         '<img src="' + esc(im.src) + '" alt="" loading="lazy" decoding="async"></button>'

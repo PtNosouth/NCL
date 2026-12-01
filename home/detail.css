@@ -374,25 +374,20 @@ html.dp-viewer-open, html.dp-viewer-open body { overflow: hidden }
   .dp-chip, .dp-shot { transition: none }
 }
 
-/* ── the shots of the chosen variant: a column to the right of the photograph ── */
-.dp.has-shots {
-  grid-template-columns: minmax(0, 1.12fr) 86px minmax(320px, .88fr);
-}
-
+/* ── the shots of the chosen variant: inside the sticky right-hand column ────
+   they scroll and stay with the copy, not with the photograph */
 .dp-shots {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  align-content: start;
-  max-height: min(72vh, 760px);
-  padding: 2px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  margin: 20px 0 0;
+  padding: 0;
 }
 .dp-shots[hidden] { display: none }
 
 .dp-shot {
-  width: 78px;
-  height: 98px;
+  width: 62px;
+  height: 78px;
   padding: 0;
   border: 1px solid rgba(239, 232, 219, .14);
   background: #0b0908;
@@ -406,18 +401,8 @@ html.dp-viewer-open, html.dp-viewer-open body { overflow: hidden }
 .dp-shot.is-on { opacity: 1; border-color: var(--gilt) }
 .dp-shot:focus-visible { outline: 1px solid var(--gilt-hi); outline-offset: 2px }
 
-/* on a phone the column becomes a strip under the photograph */
 @media (max-width: 900px) {
-  .dp.has-shots { grid-template-columns: minmax(0, 1fr) }
-  .dp-shots {
-    max-height: none;
-    display: flex;
-    gap: 8px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    order: 3;
-  }
-  .dp-shot { flex: 0 0 auto; width: 64px; height: 80px }
+  .dp-shot { width: 56px; height: 70px }
 }
 
 @media (prefers-reduced-motion: reduce) {
