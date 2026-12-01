@@ -613,10 +613,10 @@ const COLLECTIONS = {
     subtitleField: 'spec',
     fields: [
       { name: 'model', label: '型号', type: 'text', placeholder: '例如 70100-12+12L' },
-      { name: 'spec', label: '尺寸', type: 'text', placeholder: '例如 ∅1080 · H1160' },
-      { name: 'image', label: '图片', type: 'image', profile: 'product' },
+      { name: 'variants', label: '尺寸 · 灯头 · 图片', type: 'variants' },
       { name: 'alt', label: '图片描述 alt', type: 'text' },
     ],
+    coverField: 'image',
     orderNote: '这里是前台产品页读取的商品；左侧分组用来筛选',
     groupTags: true,
   },
@@ -1084,13 +1084,117 @@ function collectionModule(root, cfg) {
     load()
   }
 
+  /* ── variants: one row per size + lamp count, each with its own photographs ── */
+  function variantsEditor(list) {
+    const wrap = el('div', { class: 'variants' })
+    const rows = el('div', { class: 'variant-rows' })
+
+    function thumb(variant, image, index) {
+      const box = el('div', { class: 'variant-thumb' })
+      box.append(
+        el('img', { src: previewSrc(image.src), alt: '', loading: 'lazy' }),
+        el('button', {
+          class: 'variant-thumb-x', type: 'button', title: '移除这张图',
+          onclick: () => { variant.images.splice(index, 1); paint() },
+        }, '×'))
+      return box
+    }
+
+    function paint() {
+      rows.innerHTML = ''
+      if (!list.length) {
+        rows.append(el('p', { class: 'hint' }, '还没有尺寸。一个型号可以有很多尺寸，每个尺寸可以有不同的灯头数与多张图片。'))
+      }
+      list.forEach((variant, i) => {
+        if (!Array.isArray(variant.images)) variant.images = []
+        const row = el('div', { class: 'variant-row' })
+
+        const head = el('div', { class: 'variant-head' },
+          el('input', {
+            class: 'variant-size', type: 'text', value: variant.size || '',
+            placeholder: '尺寸，例如 ∅1080 · H1160',
+            oninput: (e) => { variant.size = e.target.value },
+          }),
+          el('input', {
+            class: 'variant-lamps', type: 'text', value: variant.lamps || '',
+            placeholder: '灯头数，例如 12+12',
+            oninput: (e) => { variant.lamps = e.target.value },
+          }),
+          el('span', { class: 'variant-actions' },
+            el('button', { class: 'btn ghost small', type: 'button', title: '上移',
+              onclick: () => { if (i > 0) { list.splice(i - 1, 0, list.splice(i, 1)[0]); paint() } } }, '↑'),
+            el('button', { class: 'btn ghost small', type: 'button', title: '下移',
+              onclick: () => { if (i < list.length - 1) { list.splice(i + 1, 0, list.splice(i, 1)[0]); paint() } } }, '↓'),
+            el('button', { class: 'btn danger small', type: 'button', title: '删除这个尺寸',
+              onclick: () => { list.splice(i, 1); paint() } }, '删除')))
+
+        const shots = el('div', { class: 'variant-shots' })
+        variant.images.forEach((image, k) => shots.append(thumb(variant, image, k)))
+
+        const file = uploader('image', (url) => {
+          variant.images.push({ src: url, alt: '' })
+          paint()
+        }, 'product')
+        const add = el('button', {
+          class: 'btn ghost small', type: 'button',
+          onclick: () => file.click(),
+        }, '+ 添加图片')
+        shots.append(add, file)
+
+        row.append(head, shots)
+        rows.append(row)
+      })
+    }
+
+    const addRow = el('button', {
+      class: 'btn ghost', type: 'button',
+      onclick: () => { list.push({ id: '', size: '', lamps: '', images: [] }); paint() },
+    }, '+ 添加尺寸')
+
+    paint()
+    wrap.append(rows, addRow)
+    return wrap
+  }
+
   function rowForm(draft, opts) {
     const imgField = cfg.fields.find((f) => f.type === 'image')
     const left = el('div', {})
-    left.append(imageField(imgField.label, draft[imgField.name], (v) => { draft[imgField.name] = v }, 'image', imgField.profile || 'image'))
+    if (imgField) {
+      left.append(imageField(imgField.label, draft[imgField.name], (v) => { draft[imgField.name] = v }, 'image', imgField.profile || 'image'))
+    } else if (cfg.fields.some((f) => f.type === 'variants')) {
+      const cover = el('div', { class: 'field' })
+      cover.append(el('span', { class: 'field-label' }, '封面（自动取第一个尺寸的第一张）'))
+      const thumb = el('div', { class: 'cover-thumb' })
+      const paintCover = () => {
+        const first = (draft.variants || []).filter((v) => v.images && v.images.length)[0]
+        thumb.innerHTML = ''
+        if (first) thumb.append(el('img', { src: previewSrc(first.images[0].src), alt: '' }))
+        else thumb.append(el('span', { class: 'mono dim' }, '还没有图片'))
+      }
+      paintCover()
+      thumb.dataset.refresh = '1'
+      left.append(cover)
+      left.append(thumb)
+      draft.__paintCover = paintCover
+    }
 
     const right = el('div', {})
     cfg.fields.filter((f) => f.type !== 'image').forEach((f) => {
+      if (f.type === 'variants') {
+        if (!Array.isArray(draft.variants)) draft.variants = []
+        const field = el('div', { class: 'field field-wide' })
+        field.append(el('span', { class: 'field-label' }, f.label))
+        const holder = el('div', {})
+        const original = draft.variants
+        const editor = variantsEditor(original)
+        /* whenever the editor re-renders it replaces its rows; keep the cover in sync */
+        const observer = new MutationObserver(() => { if (draft.__paintCover) draft.__paintCover() })
+        observer.observe(editor, { childList: true, subtree: true })
+        holder.append(editor)
+        field.append(holder)
+        right.append(field)
+        return
+      }
       right.append(f.type === 'textarea'
         ? textareaField(f, draft[f.name], (v) => { draft[f.name] = v })
         : textField(f, draft[f.name], (v) => { draft[f.name] = v }))
@@ -1157,7 +1261,8 @@ function collectionModule(root, cfg) {
           onClick: async ({ close }) => {
             try {
               const payload = {}
-              cfg.fields.forEach((f) => { payload[f.name] = draft[f.name] })
+              cfg.fields.forEach((f) => { if (f.type !== 'variants') payload[f.name] = draft[f.name] })
+              if (draft.variants) payload.variants = draft.variants
               if (cfg.groupTags) payload.groupIds = Array.from(parts.tags)
               payload.displayed = parts.shown.checked
               await api(apiBase + '/' + row.id, { method: 'PUT', body: payload })
@@ -1296,7 +1401,7 @@ function collectionCard(cfg, row, opts) {
     onclick: opts.onClick,
     onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opts.onClick() } },
   })
-  const imgName = cfg.fields.filter((f) => f.type === 'image').map((f) => f.name)[0]
+  const imgName = cfg.coverField || cfg.fields.filter((f) => f.type === 'image').map((f) => f.name)[0]
 
   let tagsHtml = ''
   if (cfg.groupTags) {

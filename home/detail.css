@@ -341,3 +341,69 @@ html.dp-viewer-open, html.dp-viewer-open body { overflow: hidden }
   .dp-zoom, .dp-viewer-btn, .dp-viewer-x { transition: none }
   .dp-viewer-stage img { transition: none }
 }
+
+/* ── size / lamp count choices, and the shots of the chosen one ───────────── */
+.dp-options { margin: 22px 0 0; display: grid; gap: 14px }
+
+.dp-opt { display: grid; gap: 8px }
+.dp-opt-label {
+  font-family: var(--mono); font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--dim);
+}
+.dp-opt-chips { display: flex; flex-wrap: wrap; gap: 8px }
+
+.dp-chip {
+  padding: 8px 13px;
+  border: 1px solid rgba(239, 232, 219, .16);
+  border-radius: 999px;
+  background: none;
+  color: var(--ivory-soft);
+  font-family: var(--mono); font-size: 11px; letter-spacing: .08em;
+  cursor: pointer;
+  transition: border-color .25s var(--ease), color .25s var(--ease), background .25s var(--ease);
+}
+.dp-chip:hover { border-color: rgba(199, 163, 102, .5); color: var(--ivory) }
+.dp-chip.is-on {
+  border-color: var(--gilt);
+  background: rgba(199, 163, 102, .10);
+  color: var(--gilt-hi);
+}
+.dp-chip:focus-visible { outline: 1px solid var(--gilt-hi); outline-offset: 2px }
+
+/* the extra photographs of a variant sit under the main one */
+.dp-media .dp-shots {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  display: flex; gap: 6px; padding: 10px;
+  background: linear-gradient(to top, rgba(6, 5, 4, .82), rgba(6, 5, 4, 0));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.dp-media .dp-shots::-webkit-scrollbar { display: none }
+.dp-media .dp-shots[hidden] { display: none }
+
+.dp-shot {
+  flex: 0 0 auto;
+  width: 56px; height: 70px;
+  padding: 0;
+  border: 1px solid rgba(239, 232, 219, .16);
+  background: #0d0b09;
+  cursor: pointer;
+  overflow: hidden;
+  opacity: .66;
+  transition: opacity .25s var(--ease), border-color .25s var(--ease);
+}
+.dp-shot img { width: 100%; height: 100%; object-fit: cover; display: block }
+.dp-shot:hover { opacity: 1 }
+.dp-shot.is-on { opacity: 1; border-color: var(--gilt) }
+
+.dp-viewer-count {
+  min-width: 46px;
+  text-align: center;
+  font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em;
+  color: var(--dim);
+}
+.dp-viewer-count[hidden] { display: none }
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-chip, .dp-shot { transition: none }
+}

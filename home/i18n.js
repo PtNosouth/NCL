@@ -371,6 +371,8 @@
     "The contact list is empty - add one under 页脚 → Connect with us.": ["联系方式为空——在后台「页脚 → Connect with us」添加。", "قائمة التواصل فارغة — أضفها من «页脚 ← Connect with us» في لوحة التحكم."],
     "Projects.": ["项目。", "المشاريع."],
     "Every piece we make, photographed on the same black — model number and size on each, so a drawing can start from a number instead of a memory.": ["我们的每件作品都拍在同一块黑布上——每张都标型号与尺寸，让图纸从一个编号开始，而不是凭记忆。", "كل قطعة نصنعها مصوّرة على الخلفية السوداء نفسها، ولكل منها رقم الموديل والمقاس، ليبدأ الرسم من رقم لا من ذاكرة."],
+    "Size": ["尺寸", "المقاس"],
+    "Lamp count": ["灯头数量", "عدد المصابيح"],
   }
   for (var gk in GENERATED) { if (!T[gk]) T[gk] = GENERATED[gk] }
 

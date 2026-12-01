@@ -78,7 +78,23 @@ function normaliseContent(data) {
     displayed: p.displayed === undefined ? true : p.displayed,
     displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
   }, p))
-  out.products = (out.products || []).map((p, i) => cleanProduct({
+  out.products = (out.products || []).map((p, i) => {
+    /* products written before the variant model: wrap spec + image into one variant */
+    if (!Array.isArray(p.variants) || !p.variants.length) {
+      const src = p.image || ''
+      p = {
+        ...p,
+        variants: [{
+          id: 'v-' + (p.id || i),
+          size: p.spec || '',
+          lamps: '',
+          images: src ? [{ src, alt: p.alt || '' }] : [],
+        }],
+      }
+    }
+    return p
+  })
+  out.products = out.products.map((p, i) => cleanProduct({
     ...p,
     displayed: p.displayed === undefined ? true : p.displayed,
     displayOrder: p.displayOrder === undefined ? i : p.displayOrder,
@@ -107,6 +123,8 @@ function loadContent() {
   /* if the stored rows were older than the current shape, write the fixed version back */
   if (JSON.stringify(normalised) !== JSON.stringify(data)) {
     store.replaceAll(db, normalised)
+    /* the readable export is the backup source, so keep it in step with the migration */
+    try { fs.writeFileSync(CONTENT, JSON.stringify(normalised, null, 2)) } catch {}
     console.log('[db] normalised rows to the current shape')
   }
   data = normalised
@@ -358,15 +376,40 @@ function cleanProduct(p, prev) {
     else ids = base.groupId ? [base.groupId] : []
   }
   ids = ids.map((x) => str(x, 40)).filter(Boolean).slice(0, 8)
+
+  /* one product = one model. Each size has a lamp count, each of those has 1..n photographs. */
+  const rawVariants = Array.isArray(raw.variants) ? raw.variants : (Array.isArray(base.variants) ? base.variants : [])
+  const variants = rawVariants.map((v, i) => {
+    const item = v && typeof v === 'object' ? v : {}
+    const images = (Array.isArray(item.images) ? item.images : [])
+      .map((im) => {
+        const src = str(typeof im === 'string' ? im : im && im.src, 300)
+        return src ? { src, alt: str(im && im.alt, 200) } : null
+      })
+      .filter(Boolean)
+      .slice(0, 12)
+    return {
+      id: str(item.id, 40) || randomId('v'),
+      size: str(item.size, 120),
+      lamps: str(item.lamps, 60),
+      images,
+    }
+  }).slice(0, 60)
+
+  const spec = str(raw.spec == null ? base.spec : raw.spec, 120)
+  const image = str(raw.image == null ? base.image : raw.image, 300)
+  /* the card photograph is the first photograph of the first variant unless one is set */
+  const cover = image || (variants.length && variants[0].images.length ? variants[0].images[0].src : '')
   return {
     id: str(raw.id, 40) || str(base.id, 40) || randomId('pr'),
     /* a product can sit in several groups; groupId is kept as the first one for older code */
     groupIds: ids,
     groupId: ids[0] || '',
     model: str(raw.model == null ? base.model : raw.model, 80),
-    spec: str(raw.spec == null ? base.spec : raw.spec, 120),
-    image: str(raw.image == null ? base.image : raw.image, 300),
+    spec: spec || (variants.length ? variants[0].size : ''),
+    image: cover,
     alt: str(raw.alt == null ? base.alt : raw.alt, 200),
+    variants,
     displayed: raw.displayed == null ? base.displayed !== false : !!raw.displayed,
     displayOrder: Number(raw.displayOrder == null ? (base.displayOrder || 0) : raw.displayOrder) || 0,
     createdAt: str(base.createdAt, 40) || now(),
@@ -625,7 +668,14 @@ async function api(req, res, url) {
     if (display === '1') list = list.filter((p) => p.displayed !== false)
     if (display === '0') list = list.filter((p) => p.displayed === false)
     if (group) list = list.filter((p) => (p.groupIds || []).includes(group))
-    if (q) list = list.filter((p) => (p.model + ' ' + p.spec + ' ' + p.alt).toLowerCase().includes(q))
+    if (q) {
+      list = list.filter((p) => {
+        const hay = [p.model, p.spec, p.alt]
+          .concat((p.variants || []).map((v) => v.size + ' ' + v.lamps))
+          .join(' ').toLowerCase()
+        return hay.includes(q)
+      })
+    }
     list.sort((a, b) => display === '1'
       ? (a.displayOrder || 0) - (b.displayOrder || 0)
       : String(a.model).localeCompare(String(b.model), 'zh'))

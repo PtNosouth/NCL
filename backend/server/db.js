@@ -77,6 +77,22 @@ CREATE TABLE IF NOT EXISTS product_groups (
   PRIMARY KEY (product_id, group_id)
 );
 
+CREATE TABLE IF NOT EXISTS product_variants (
+  id         TEXT PRIMARY KEY,
+  product_id TEXT NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  size       TEXT,
+  lamps      TEXT,
+  sort       INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS variant_images (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  variant_id TEXT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
+  src        TEXT,
+  alt        TEXT,
+  sort       INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE TABLE IF NOT EXISTS patents (
   id            TEXT PRIMARY KEY,
   title         TEXT,
@@ -158,6 +174,8 @@ CREATE INDEX IF NOT EXISTS idx_projects_order ON projects (displayed, display_or
 CREATE INDEX IF NOT EXISTS idx_patents_order  ON patents  (displayed, display_order);
 CREATE INDEX IF NOT EXISTS idx_products_order ON products (displayed, display_order);
 CREATE INDEX IF NOT EXISTS idx_pg_group       ON product_groups (group_id);
+CREATE INDEX IF NOT EXISTS idx_variants       ON product_variants (product_id, sort);
+CREATE INDEX IF NOT EXISTS idx_variant_images ON variant_images (variant_id, sort);
 CREATE INDEX IF NOT EXISTS idx_footer_items   ON footer_items (column_id, sort);
 CREATE INDEX IF NOT EXISTS idx_plates_sort    ON craft_plates (sort);
 `
@@ -226,11 +244,25 @@ function readAll(db) {
     byProduct.get(link.product_id).push(link.group_id)
   }
 
+  /* one product = one model; every size / lamp count pair is a variant with its images */
+  const variantsByProduct = new Map()
+  for (const v of db.prepare('SELECT * FROM product_variants ORDER BY product_id, sort').all()) {
+    if (!variantsByProduct.has(v.product_id)) variantsByProduct.set(v.product_id, [])
+    variantsByProduct.get(v.product_id).push({ id: v.id, size: v.size || '', lamps: v.lamps || '', images: [] })
+  }
+  for (const img of db.prepare('SELECT * FROM variant_images ORDER BY variant_id, sort').all()) {
+    for (const list of variantsByProduct.values()) {
+      const hit = list.find((v) => v.id === img.variant_id)
+      if (hit) { hit.images.push({ src: img.src || '', alt: img.alt || '' }); break }
+    }
+  }
+
   const products = db.prepare('SELECT * FROM products ORDER BY display_order, created_at').all().map((r) => {
     const ids = byProduct.get(r.id) || []
     return {
       id: r.id, model: r.model || '', spec: r.spec || '', image: r.image || '', alt: r.alt || '',
       groupIds: ids, groupId: ids[0] || '',
+      variants: variantsByProduct.get(r.id) || [],
       displayed: !!r.displayed, displayOrder: r.display_order, createdAt: r.created_at || '',
     }
   })
@@ -338,7 +370,9 @@ function replaceAll(db, content) {
         p.displayed === false ? 0 : 1, Number(p.displayOrder) || 0, p.createdAt || '')
     }
 
-    /* groups, then products (children of groups), then their links */
+    /* groups, then products (children of groups), then their links and variants */
+    db.exec('DELETE FROM variant_images')
+    db.exec('DELETE FROM product_variants')
     db.exec('DELETE FROM product_groups')
     db.exec('DELETE FROM products')
     db.exec('DELETE FROM groups')
@@ -357,6 +391,16 @@ function replaceAll(db, content) {
         if (exists('groups', gid)) {
           run('INSERT OR IGNORE INTO product_groups (product_id, group_id, sort) VALUES (?, ?, ?)', p.id, gid, i)
         }
+      })
+
+      ;(p.variants || []).forEach((v, vi) => {
+        const vid = v.id || (p.id + '-v' + vi)
+        run('INSERT INTO product_variants (id, product_id, size, lamps, sort) VALUES (?, ?, ?, ?, ?)',
+          vid, p.id, v.size || '', v.lamps || '', vi)
+        ;(v.images || []).forEach((img, ii) => {
+          run('INSERT INTO variant_images (variant_id, src, alt, sort) VALUES (?, ?, ?, ?)',
+            vid, img.src || '', img.alt || '', ii)
+        })
       })
     }
 
@@ -468,6 +512,8 @@ function stats(db) {
     groups: one('SELECT COUNT(*) AS n FROM groups'),
     products: one('SELECT COUNT(*) AS n FROM products'),
     product_groups: one('SELECT COUNT(*) AS n FROM product_groups'),
+    product_variants: one('SELECT COUNT(*) AS n FROM product_variants'),
+    variant_images: one('SELECT COUNT(*) AS n FROM variant_images'),
     patents: one('SELECT COUNT(*) AS n FROM patents'),
     craft_plates: one('SELECT COUNT(*) AS n FROM craft_plates'),
     footer_columns: one('SELECT COUNT(*) AS n FROM footer_columns'),

@@ -28,6 +28,8 @@
       missingBack: 'Back to the collection',
       enquiry: 'Enquire about this piece',
       zoom: 'Click to zoom',
+      size: 'Size',
+      lamps: 'Lamp count',
     },
     project: {
       back: { href: 'projects.html', label: 'Projects' },
@@ -35,6 +37,8 @@
       missingBack: 'Back to the studio',
       enquiry: 'Enquire about a project like this',
       zoom: 'Click to zoom',
+      size: 'Size',
+      lamps: 'Lamp count',
     },
   }[kind]
 
@@ -108,18 +112,51 @@
     }).join('')
   }
 
+  /* one product = one model, with sizes; a size carries lamp counts; a count carries
+     one or more photographs. The page shows two rows of choices and the matching images. */
+  function sizesOf(item) {
+    const groups = []
+    const bySize = new Map()
+    ;(item.variants || []).forEach(function (v) {
+      const size = v.size || ''
+      let bucket = bySize.get(size)
+      if (!bucket) {
+        bucket = { size: size, variants: [] }
+        bySize.set(size, bucket)
+        groups.push(bucket)
+      }
+      bucket.variants.push(v)
+    })
+    return groups.filter(function (g) { return g.variants.length })
+  }
+
+  function firstImage(item) {
+    const sizes = sizesOf(item)
+    for (const g of sizes) {
+      for (const v of g.variants) {
+        if (v.images && v.images.length) return v.images[0].src
+      }
+    }
+    return item.image || ''
+  }
+
   function paintProduct(data, id) {
     var item = (data.products || []).filter(function (p) { return p.id === id })[0]
     if (!item) return null
     var ids = (item.groupIds && item.groupIds.length) ? item.groupIds : (item.groupId ? [item.groupId] : [])
     var familyTitle = (ids.length && (data.groups || []).filter(function (g) { return g.id === ids[0] })[0]) || null
     var subject = encodeURIComponent('Enquiry — ' + (item.model || item.alt || 'a piece'))
+    var sizes = sizesOf(item)
+    var first = sizes.length ? sizes[0] : null
     return {
+      type: 'product',
+      item: item,
+      sizes: sizes,
       title: item.model || 'Untitled piece',
-      spec: item.spec || '',
+      spec: first ? first.size : (item.spec || ''),
       lead: '',
       note: 'Made to order in Guangdong. Send the room and the ceiling height — we answer with a dimensioned drawing and a price, usually within two working days.',
-      image: item.image,
+      image: first && first.variants[0].images.length ? first.variants[0].images[0].src : firstImage(item),
       alt: item.alt || item.model || '',
       tags: groupTags(data, ids),
       cta: 'mailto:studio@ncl.example?subject=' + subject,
@@ -158,10 +195,12 @@
           '<span class="dp-zoom-label">' + esc(COPY.zoom) + '</span>' +
           '<span class="dp-zoom-hint">+</span>' +
         '</button>' +
+        '<div class="dp-shots" id="dp-shots" hidden></div>' +
       '</figure>' +
       '<div class="dp-copy">' +
         '<p class="dp-eyebrow">' + esc(view.eyebrow) + '<i aria-hidden="true"></i></p>' +
         '<h1 class="dp-title">' + esc(view.title) + '</h1>' +
+        '<div class="dp-options" id="dp-options"></div>' +
         (view.spec ? '<p class="dp-spec">' + esc(view.spec) + '</p>' : '') +
         (view.lead ? '<p class="dp-lead">' + esc(view.lead) + '</p>' : '') +
         '<p class="dp-note">' + esc(view.note) + '</p>' +
@@ -172,12 +211,145 @@
         '</div>' +
       '</div>'
     document.title = view.docTitle
+    if (view.type === 'product') paintOptions(view)
     bindContacts(view)
     bindViewer()
     /* the copy above was injected after i18n booted: let it translate the new nodes */
     if (typeof window.NCLreapplyLang === 'function') window.NCLreapplyLang()
     var meta = document.querySelector('meta[name="description"]')
     if (meta) meta.setAttribute('content', view.title + ' — ' + (view.spec || '') + '. NCL 新构思, made to order in Guangdong.')
+  }
+
+  /* ── size + lamp count + the photographs of that choice ─────────────────── */
+  var picked = { size: 0, variant: 0, shot: 0, view: null }
+
+  function variantNow() {
+    var view = picked.view
+    if (!view || !view.sizes.length) return null
+    var group = view.sizes[picked.size] || view.sizes[0]
+    var variant = group.variants[picked.variant] || group.variants[0]
+    return { group: group, variant: variant, images: (variant && variant.images) || [] }
+  }
+
+  function paintOptions(view) {
+    picked.view = view
+    picked.size = 0
+    picked.variant = 0
+    picked.shot = 0
+
+    var box = document.getElementById('dp-options')
+    if (!box) return
+    var sizes = view.sizes || []
+    if (!sizes.length) { box.innerHTML = ''; return }
+
+    var rows = []
+    /* one size and one lamp count = nothing to choose: the spec line already says it */
+    if (sizes.length > 1) {
+      rows.push(
+        '<div class="dp-opt" data-group="size">' +
+          '<span class="dp-opt-label">' + esc(COPY.size) + '</span>' +
+          '<span class="dp-opt-chips">' +
+            sizes.map(function (g, i) {
+              return '<button class="dp-chip' + (i === 0 ? ' is-on' : '') + '" type="button" data-size="' + i + '">' +
+                esc(g.size || '—') + '</button>'
+            }).join('') +
+          '</span>' +
+        '</div>')
+    }
+    box.innerHTML = rows.join('')
+    paintLamps()
+    paintMedia()
+
+    box.addEventListener('click', function (e) {
+      var sizeBtn = e.target.closest('[data-size]')
+      if (sizeBtn) {
+        picked.size = Number(sizeBtn.dataset.size)
+        picked.variant = 0
+        picked.shot = 0
+        ;[].forEach.call(box.querySelectorAll('[data-size]'), function (b) {
+          b.classList.toggle('is-on', Number(b.dataset.size) === picked.size)
+        })
+        paintLamps()
+        return paintMedia()
+      }
+      var lampBtn = e.target.closest('[data-lamp]')
+      if (lampBtn) {
+        picked.variant = Number(lampBtn.dataset.lamp)
+        picked.shot = 0
+        ;[].forEach.call(box.querySelectorAll('[data-lamp]'), function (b) {
+          b.classList.toggle('is-on', Number(b.dataset.lamp) === picked.variant)
+        })
+        paintMedia()
+      }
+    })
+  }
+
+  function paintLamps() {
+    var box = document.getElementById('dp-options')
+    if (!box || !picked.view) return
+    var group = picked.view.sizes[picked.size] || picked.view.sizes[0]
+    var old = box.querySelector('.dp-opt[data-group="lamps"]')
+    if (old) old.remove()
+    if (!group || group.variants.length < 2) return
+    var row = document.createElement('div')
+    row.className = 'dp-opt'
+    row.setAttribute('data-group', 'lamps')
+    row.innerHTML =
+      '<span class="dp-opt-label">' + esc(COPY.lamps) + '</span>' +
+      '<span class="dp-opt-chips">' +
+        group.variants.map(function (v, i) {
+          return '<button class="dp-chip' + (i === picked.variant ? ' is-on' : '') + '" type="button" data-lamp="' + i + '">' +
+            esc(v.lamps || '—') + '</button>'
+        }).join('') +
+      '</span>'
+    box.appendChild(row)
+  }
+
+  function paintMedia() {
+    var now = variantNow()
+    if (!now) return
+    var img = document.getElementById('dp-img')
+    var images = now.images
+    var shot = images[picked.shot] || images[0]
+    if (img && shot) {
+      img.src = shot.src
+      img.alt = shot.alt || (picked.view.title + ' ' + now.group.size + ' ' + now.variant.lamps)
+    }
+    var spec = document.querySelector('.dp-spec')
+    if (spec) {
+      spec.textContent = [now.group.size, now.variant.lamps].filter(Boolean).join(' · ')
+    }
+
+    var strip = document.getElementById('dp-shots')
+    if (!strip) return
+    if (images.length < 2) { strip.hidden = true; strip.innerHTML = ''; return }
+    strip.hidden = false
+    strip.innerHTML = images.map(function (im, i) {
+      return '<button class="dp-shot' + (i === picked.shot ? ' is-on' : '') + '" type="button" data-shot="' + i + '">' +
+        '<img src="' + esc(im.src) + '" alt="" loading="lazy" decoding="async"></button>'
+    }).join('')
+    if (!strip.dataset.bound) {
+      strip.dataset.bound = '1'
+      strip.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-shot]')
+        if (!b) return
+        picked.shot = Number(b.dataset.shot)
+        ;[].forEach.call(strip.querySelectorAll('.dp-shot'), function (x) {
+          x.classList.toggle('is-on', Number(x.dataset.shot) === picked.shot)
+        })
+        paintMedia()
+      })
+    }
+    if (viewer && viewer.box && !viewer.box.hidden) syncViewerImages()
+  }
+
+  /* the viewer pages through the photographs of the current variant */
+  function syncViewerImages() {
+    var now = variantNow()
+    if (!now) return
+    viewer.images = now.images.map(function (im) { return im })
+    viewer.at = Math.min(picked.shot, Math.max(0, viewer.images.length - 1))
+    paintViewer()
   }
 
   var lastFocus = null
@@ -237,7 +409,7 @@
   }
 
   /* ── the photograph, enlarged: zoom, pan, reset ─────────────────────────── */
-  var viewer = { box: null, zoom: 1, x: 0, y: 0, drag: null, moved: false }
+  var viewer = { box: null, zoom: 1, x: 0, y: 0, drag: null, moved: false, images: [], at: 0 }
 
   var MAX_ZOOM = 6
 
@@ -254,6 +426,20 @@
   function paintViewer() {
     var parts = viewerParts()
     if (!parts.img) return
+    var shot = viewer.images[viewer.at]
+    if (shot) {
+      parts.img.src = shot.src
+      parts.img.alt = shot.alt || ''
+    }
+    var counter = viewer.box.querySelector('#dp-viewer-count')
+    if (counter) {
+      counter.textContent = viewer.images.length > 1 ? (viewer.at + 1) + ' / ' + viewer.images.length : ''
+      counter.hidden = viewer.images.length < 2
+    }
+    ;[].forEach.call(viewer.box.querySelectorAll('[data-step]'), function (b) {
+      var dir = Number(b.dataset.step)
+      b.disabled = viewer.at + dir < 0 || viewer.at + dir >= viewer.images.length
+    })
     parts.img.style.transform =
       'translate3d(' + viewer.x.toFixed(2) + 'px,' + viewer.y.toFixed(2) + 'px,0) scale(' + viewer.zoom.toFixed(3) + ')'
     if (parts.pct) parts.pct.textContent = Math.round(viewer.zoom * 100) + '%'
@@ -291,6 +477,25 @@
     paintViewer()
   }
 
+  function stepViewer(dir) {
+    var next = viewer.at + dir
+    if (next < 0 || next >= viewer.images.length) return
+    viewer.at = next
+    /* the page behind follows the photograph on screen */
+    var strip = document.getElementById('dp-shots')
+    if (strip && !strip.hidden) {
+      picked.shot = next
+      ;[].forEach.call(strip.querySelectorAll('.dp-shot'), function (b) {
+        b.classList.toggle('is-on', Number(b.dataset.shot) === next)
+      })
+      var pageImg = document.getElementById('dp-img')
+      var shot = viewer.images[next]
+      if (pageImg && shot) { pageImg.src = shot.src; pageImg.alt = shot.alt || '' }
+    }
+    resetZoom()
+    paintViewer()
+  }
+
   function resetZoom() {
     viewer.zoom = 1
     viewer.x = 0
@@ -301,11 +506,16 @@
   function openViewer() {
     var parts = viewerParts()
     if (!parts.box && !viewer.box) return
-    var pageImg = document.getElementById('dp-img')
-    if (parts.img && pageImg) {
-      parts.img.src = pageImg.currentSrc || pageImg.src
-      parts.img.alt = pageImg.alt || ''
+    var now = variantNow()
+    if (now && now.images.length) {
+      viewer.images = now.images.map(function (im) { return im })
+      viewer.at = Math.min(picked.shot, viewer.images.length - 1)
+    } else {
+      var pageImg = document.getElementById('dp-img')
+      viewer.images = pageImg ? [{ src: pageImg.currentSrc || pageImg.src, alt: pageImg.alt || '' }] : []
+      viewer.at = 0
     }
+    paintViewer()
     resetZoom()
     viewer.box.hidden = false
     document.documentElement.classList.add('dp-viewer-open')
@@ -337,10 +547,13 @@
         '<img id="dp-viewer-img" src="" alt="" draggable="false">' +
       '</div>' +
       '<div class="dp-viewer-bar">' +
+        '<button class="dp-viewer-btn" type="button" data-step="-1" aria-label="Previous photograph">←</button>' +
         '<button class="dp-viewer-btn" type="button" data-zoom="-1" aria-label="Zoom out">−</button>' +
         '<span class="dp-viewer-zoom" id="dp-viewer-zoom">100%</span>' +
         '<button class="dp-viewer-btn" type="button" data-zoom="1" aria-label="Zoom in">+</button>' +
         '<button class="dp-viewer-btn is-reset" type="button" data-reset>Fit</button>' +
+        '<button class="dp-viewer-btn" type="button" data-step="1" aria-label="Next photograph">→</button>' +
+        '<span class="dp-viewer-count" id="dp-viewer-count" hidden></span>' +
       '</div>' +
       '<button class="dp-viewer-x" type="button" data-close aria-label="Close">×</button>'
     document.body.appendChild(box)
@@ -354,7 +567,9 @@
       if (e.target.closest('[data-close]')) return closeViewer()
       if (e.target.closest('[data-reset]')) return resetZoom()
       var step = e.target.closest('[data-zoom]')
-      if (step) setZoom(viewer.zoom * (Number(step.dataset.zoom) > 0 ? 1.5 : 1 / 1.5))
+      if (step) return setZoom(viewer.zoom * (Number(step.dataset.zoom) > 0 ? 1.5 : 1 / 1.5))
+      var page = e.target.closest('[data-step]')
+      if (page) stepViewer(Number(page.dataset.step))
     })
 
     stage.addEventListener('wheel', function (e) {
@@ -394,6 +609,8 @@
     document.addEventListener('keydown', function (e) {
       if (box.hidden) return
       if (e.key === 'Escape') closeViewer()
+      else if (e.key === 'ArrowLeft') stepViewer(-1)
+      else if (e.key === 'ArrowRight') stepViewer(1)
       else if (e.key === '+' || e.key === '=') setZoom(viewer.zoom * 1.5)
       else if (e.key === '-') setZoom(viewer.zoom / 1.5)
       else if (e.key === '0') resetZoom()
