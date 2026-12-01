@@ -1546,8 +1546,31 @@ function collectionModule(root, cfg) {
           label: '添加', cls: 'ok',
           onClick: async ({ close }) => {
             if (!sel.size) return toast('先选择内容', true)
-            await api(apiBase + '/batch', { method: 'POST', body: { action: 'show', ids: Array.from(sel) } })
-            close(); toast('已添加 ' + sel.size + ' 个到展示区'); after()
+            const ids = Array.from(sel)
+            const rows = ids.map((id) => rowById.get(id)).filter(Boolean)
+            await api(apiBase + '/batch', { method: 'POST', body: { action: 'show', ids } })
+            close()
+            /* the display pane shows one group at a time: jump to the added product's group,
+               otherwise the new row stays off screen and the add looks like it did nothing */
+            let moved = null
+            if (cfg.groupTags && rows.length) {
+              const withGroup = rows.filter((r) => (r.groupIds || []).length)
+              if (!withGroup.length) {
+                toast('已添加 ' + ids.length + ' 个，但它们没有分组，前台不会显示', true)
+                after()
+                return
+              }
+              const inCurrent = rows.some((r) => (r.groupIds || []).includes(st.group))
+              if (!inCurrent) {
+                st.group = withGroup[0].groupIds[0]
+                st.shownPage = 1
+                moved = ((groups.find((g) => g.id === st.group) || {}).title) || ''
+              }
+            }
+            toast(moved
+              ? '已添加 ' + ids.length + ' 个，已切到分组「' + moved + '」'
+              : '已添加 ' + ids.length + ' 个到展示区')
+            after()
           },
         },
       ],
@@ -1555,6 +1578,7 @@ function collectionModule(root, cfg) {
 
     const imgName = cfg.coverField || (cfg.fields.find((f) => f.type === 'image') || {}).name || 'image'
     const countLine = (data) => '仓库中共 ' + data.total + ' 个 · 第 ' + data.page + '/' + data.pages + ' 页 · 已选 ' + sel.size
+    const rowById = new Map()
 
     const load = async () => {
       /* the whole repository, not just what is hidden */
@@ -1568,6 +1592,7 @@ function collectionModule(root, cfg) {
 
       const grid = el('div', { class: 'pick-cards' })
       data.items.forEach((row) => {
+        rowById.set(row.id, row)
         const card = el('div', {
           class: 'pick-card' + (sel.has(row.id) ? ' on' : ''), role: 'button', tabindex: '0',
           'aria-pressed': sel.has(row.id) ? 'true' : 'false',
