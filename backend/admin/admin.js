@@ -284,7 +284,8 @@ async function busyClick(btn, pending, run) {
    them at 900–1400 px wide, so uploading a 4000 px camera file would only waste the
    visitor's bandwidth. WebP at q≈0.85 looks identical at these sizes. */
 const PROFILES = {
-  product: { aspect: 4 / 5, width: 1000, quality: 0.82 },
+  /* `large` keeps a second copy at the resolution that was uploaded, for the zoom viewer */
+  product: { aspect: 4 / 5, width: 1000, quality: 0.82, large: true, largeQuality: 0.9 },
   project: { aspect: 4 / 5, width: 1400, quality: 0.85 },
   craft: { width: 1400, quality: 0.85 },
   patent: { width: 1400, quality: 0.85 },
@@ -292,39 +293,79 @@ const PROFILES = {
   image: { width: 1600, quality: 0.85 },
 }
 
-async function prepareImage(file, profile) {
-  const spec = PROFILES[profile] || PROFILES.image
-  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return file
-  let bitmap
-  try { bitmap = await createImageBitmap(file) } catch { return file }
+/* crop box: the same framing for both copies, so the zoom view shows what the card shows */
+function cropBox(bitmap, spec) {
   let sx = 0, sy = 0, sw = bitmap.width, sh = bitmap.height
   if (spec.aspect) {
     const want = spec.aspect
     if (sw / sh > want) { const w = sh * want; sx = (sw - w) / 2; sw = w }
     else { const h = sw / want; sy = (sh - h) / 2; sh = h }
   }
-  const scale = Math.min(1, spec.width / sw)
-  const w = Math.max(1, Math.round(sw * scale))
-  const h = Math.max(1, Math.round(sh * scale))
-  const canvas = document.createElement('canvas')
-  canvas.width = w; canvas.height = h
-  canvas.getContext('2d').drawImage(bitmap, sx, sy, sw, sh, 0, 0, w, h)
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', spec.quality))
-  if (!blob) return file
-  return new File([blob], file.name.replace(/\.[^.]+$/, '') + '.webp', { type: 'image/webp' })
+  return { sx, sy, sw, sh }
 }
 
-async function uploadFile(file, kind, profile) {
-  const prepared = kind === 'video' ? file : await prepareImage(file, profile || 'image')
-  const res = await fetch('/api/admin/upload?name=' + encodeURIComponent(prepared.name) + '&kind=' + kind, {
+function drawTo(bitmap, box, width, quality, name) {
+  const scale = Math.min(1, width / box.sw)
+  const w = Math.max(1, Math.round(box.sw * scale))
+  const h = Math.max(1, Math.round(box.sh * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w; canvas.height = h
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(bitmap, box.sx, box.sy, box.sw, box.sh, 0, 0, w, h)
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      resolve(blob ? new File([blob], name + '.webp', { type: 'image/webp' }) : null)
+    }, 'image/webp', quality)
+  })
+}
+
+/* returns { main, large }; `large` is null unless the profile keeps the uploaded size */
+async function prepareImageSet(file, profile) {
+  const spec = PROFILES[profile] || PROFILES.image
+  const out = { main: file, large: null, size: 0 }
+  if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return out
+  let bitmap
+  try { bitmap = await createImageBitmap(file) } catch { return out }
+  const box = cropBox(bitmap, spec)
+  const name = file.name.replace(/\.[^.]+$/, '')
+  const main = await drawTo(bitmap, box, spec.width, spec.quality, name)
+  if (main) out.main = main
+  if (spec.large && box.sw > spec.width) {
+    /* the crop at full resolution: no downscale, only the WebP encode */
+    const large = await drawTo(bitmap, box, box.sw, spec.largeQuality || 0.9, name + '-large')
+    if (large) {
+      out.large = large
+      out.size = Math.round(box.sw) + '×' + Math.round(box.sh)
+    }
+  }
+  return out
+}
+window.NCLprepareImage = prepareImageSet
+
+async function putFile(file, kind) {
+  const res = await fetch('/api/admin/upload?name=' + encodeURIComponent(file.name) + '&kind=' + kind, {
     method: 'PUT',
-    headers: { 'Content-Type': prepared.type || 'application/octet-stream', 'X-NCL-Admin': '1' },
-    body: prepared,
+    headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-NCL-Admin': '1' },
+    body: file,
     credentials: 'same-origin',
   })
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.error || '上传失败')
   return data.url
+}
+
+/* returns { url, large } — large is '' when this kind of image has no second copy */
+async function uploadFile(file, kind, profile) {
+  if (kind === 'video') return { url: await putFile(file, kind), large: '' }
+  const set = await prepareImageSet(file, profile || 'image')
+  const url = await putFile(set.main, kind)
+  let large = ''
+  if (set.large) {
+    toast('上传原尺寸副本… (' + set.size + ')')
+    large = await putFile(set.large, kind)
+  }
+  return { url, large }
 }
 
 function uploader(kind, onDone, profile) {
@@ -334,9 +375,9 @@ function uploader(kind, onDone, profile) {
     if (!file) return
     toast('处理并上传中… ' + file.name)
     try {
-      const url = await uploadFile(file, kind, profile)
-      toast('已上传')
-      onDone(url)
+      const out = await uploadFile(file, kind, profile)
+      toast(out.large ? '已上传（含原尺寸副本）' : '已上传')
+      onDone(out.url, out.large)
     } catch (err) { toast(err.message, true) }
     input.value = ''
   })
@@ -1170,8 +1211,8 @@ function collectionModule(root, cfg) {
     /* the photographs of one lamp count: a grid inside a modal, so a card stays small */
     function openImages(variant) {
       const grid = el('div', { class: 'lamp-images' })
-      const file = uploader('image', (url) => {
-        variant.images.push({ src: url, alt: '' })
+      const file = uploader('image', (url, large) => {
+        variant.images.push({ src: url, large: large || '', alt: '' })
         paintGrid()
       }, 'product')
 

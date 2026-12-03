@@ -348,10 +348,19 @@
   }
 
   /* the viewer pages through the photographs of the current variant */
+  /* the viewer opens the full-resolution copy when the upload kept one */
+  function viewerSource(image) {
+    return {
+      src: image.large || image.src,
+      alt: image.alt || '',
+      small: image.src,
+    }
+  }
+
   function syncViewerImages() {
     var now = variantNow()
     if (!now) return
-    viewer.images = now.images.map(function (im) { return im })
+    viewer.images = now.images.map(viewerSource)
     viewer.at = Math.min(picked.shot, Math.max(0, viewer.images.length - 1))
     paintViewer()
   }
@@ -512,7 +521,7 @@
     if (!parts.box && !viewer.box) return
     var now = variantNow()
     if (now && now.images.length) {
-      viewer.images = now.images.map(function (im) { return im })
+      viewer.images = now.images.map(viewerSource)
       viewer.at = Math.min(picked.shot, viewer.images.length - 1)
     } else {
       var pageImg = document.getElementById('dp-img')
