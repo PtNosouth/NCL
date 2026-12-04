@@ -4,16 +4,19 @@
 
 .dp {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(320px, .88fr);
-  gap: clamp(28px, 3.8vw, 64px);
+  /* the photograph takes most of the width and reaches for both edges; the copy sits
+     in a narrow column against the right edge */
+  grid-template-columns: minmax(0, 1.62fr) minmax(292px, .58fr);
+  gap: clamp(18px, 2.4vw, 40px);
   align-items: start;
-  max-width: 1560px;
+  max-width: none;
   margin: 0 auto;
-  padding: calc(var(--nav-h) + clamp(26px, 4vh, 54px)) var(--pad) clamp(40px, 7vh, 90px);
+  padding: calc(var(--nav-h) + clamp(18px, 2.6vh, 34px)) clamp(8px, 1.2vw, 22px) clamp(32px, 5vh, 64px);
 }
 
 .dp-back {
   grid-column: 1 / -1;
+  margin-left: clamp(6px, 1vw, 18px);
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -33,10 +36,13 @@
   margin: 0;
   background: #080706;
   border: 1px solid var(--line-soft);
-  aspect-ratio: 4 / 5;
+  /* short enough that the whole piece is on screen as soon as the page opens */
+  height: clamp(360px, calc(100svh - var(--nav-h) - 104px), 760px);
+  aspect-ratio: auto;
   overflow: hidden;
 }
 .dp-media img { width: 100%; height: 100%; object-fit: contain }
+.dp-media { display: grid; place-items: center }
 .dp-media::after {
   content: "";
   position: absolute;
@@ -45,7 +51,11 @@
   box-shadow: inset 0 0 90px 10px rgba(0, 0, 0, .55);
 }
 
-.dp-copy { position: sticky; top: calc(var(--nav-h) + 26px) }
+.dp-copy {
+  position: sticky;
+  top: calc(var(--nav-h) + 26px);
+  padding-right: clamp(2px, .6vw, 14px);
+}
 .dp-eyebrow {
   display: flex;
   align-items: center;
@@ -407,4 +417,104 @@ html.dp-viewer-open, html.dp-viewer-open body { overflow: hidden }
 
 @media (prefers-reduced-motion: reduce) {
   .dp-shot { transition: none }
+}
+
+/* ── recommendations under the piece ─────────────────────────────────────── */
+.dp-rec {
+  margin: clamp(10px, 2vh, 24px) auto 0;
+  padding: clamp(24px, 3vw, 36px) clamp(8px, 1.2vw, 22px) clamp(40px, 6vh, 80px);
+  border-top: 1px solid var(--line-soft);
+}
+.dp-rec[hidden] { display: none }
+
+.dp-rec-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0 0 clamp(16px, 2.4vh, 26px);
+}
+
+.dp-rec-title {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: clamp(22px, 2.4vw, 30px);
+  color: var(--ivory);
+}
+.dp-rec-title span {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--gilt);
+  margin-left: 12px;
+  vertical-align: middle;
+}
+
+.dp-rec-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--dim);
+  transition: color .3s var(--ease);
+}
+.dp-rec-all:hover, .dp-rec-all:focus-visible { color: var(--ivory) }
+.dp-rec-all svg { width: 20px; height: 10px; overflow: visible }
+.dp-rec-all path { fill: none; stroke: currentColor; stroke-width: 1.2 }
+
+.dp-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(14px, 1.6vw, 24px);
+}
+
+.dp-rec-card {
+  display: grid;
+  gap: 9px;
+  color: inherit;
+}
+.dp-rec-card figure {
+  margin: 0;
+  aspect-ratio: 4 / 5;
+  background: #080706;
+  overflow: hidden;
+}
+.dp-rec-card img {
+  width: 100%; height: 100%;
+  object-fit: contain;
+  filter: brightness(.94);
+  transition: transform .9s var(--ease-soft), filter .5s var(--ease);
+}
+.dp-rec-card:hover img, .dp-rec-card:focus-visible img { transform: scale(1.04); filter: brightness(1) }
+.dp-rec-name {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: .1em;
+  color: var(--ivory-soft);
+}
+.dp-rec-spec {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .08em;
+  color: var(--dim);
+}
+
+@media (max-width: 1100px) {
+  .dp-rec-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+
+@media (max-width: 900px) {
+  .dp { padding-left: clamp(8px, 1.2vw, 22px); padding-right: clamp(8px, 1.2vw, 22px) }
+  .dp-media { height: clamp(300px, 62svh, 520px) }
+  .dp-rec-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dp-rec-card img { transition: none }
+  .dp-rec-card:hover img { transform: none }
 }

@@ -373,6 +373,9 @@
     "Every piece we make, photographed on the same black — model number and size on each, so a drawing can start from a number instead of a memory.": ["我们的每件作品都拍在同一块黑布上——每张都标型号与尺寸，让图纸从一个编号开始，而不是凭记忆。", "كل قطعة نصنعها مصوّرة على الخلفية السوداء نفسها، ولكل منها رقم الموديل والمقاس، ليبدأ الرسم من رقم لا من ذاكرة."],
     "Size": ["尺寸", "المقاس"],
     "Lamp count": ["灯头数量", "عدد المصابيح"],
+    "More pieces": ["更多产品", "قطع أخرى"],
+    "More projects": ["更多项目", "مشاريع أخرى"],
+    "View all": ["查看全部", "عرض الكل"],
   }
   for (var gk in GENERATED) { if (!T[gk]) T[gk] = GENERATED[gk] }
 

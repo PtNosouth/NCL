@@ -30,6 +30,10 @@
       zoom: 'Click to zoom',
       size: 'Size',
       lamps: 'Lamp count',
+      more: 'More projects',
+      viewAll: 'View all',
+      more: 'More pieces',
+      viewAll: 'View all',
     },
     project: {
       back: { href: 'projects.html', label: 'Projects' },
@@ -156,7 +160,9 @@
       spec: first ? first.size : (item.spec || ''),
       lead: '',
       note: 'Made to order in Guangdong. Send the room and the ceiling height — we answer with a dimensioned drawing and a price, usually within two working days.',
-      image: first && first.variants[0].images.length ? first.variants[0].images[0].src : firstImage(item),
+      image: first && first.variants[0].images.length
+        ? (first.variants[0].images[0].large || first.variants[0].images[0].src)
+        : firstImage(item),
       alt: item.alt || item.model || '',
       tags: groupTags(data, ids),
       cta: 'mailto:studio@ncl.example?subject=' + subject,
@@ -189,7 +195,7 @@
         '<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M24 6H3M8 1L3 6l5 5"/></svg>' +
         '<span>' + esc(COPY.back.label) + '</span>' +
       '</a>' +
-      '<figure class="dp-media"><img id="dp-img" src="' + esc(view.image) + '" alt="' + esc(view.alt) +
+      '<figure class="dp-media"><img id="dp-img" src="' + esc(view.image) + '" data-small="' + esc(view.image) + '" alt="' + esc(view.alt) +
         '" width="1200" height="1500" decoding="async" fetchpriority="high">' +
         '<button class="dp-zoom" type="button" id="dp-zoom">' +
           '<span class="dp-zoom-label">' + esc(COPY.zoom) + '</span>' +
@@ -212,6 +218,8 @@
       '</div>'
     document.title = view.docTitle
     if (view.type === 'product') paintOptions(view)
+    mountRecommendations()
+    paintRecommendations(view)
     bindContacts(view)
     bindViewer()
     /* the copy above was injected after i18n booted: let it translate the new nodes */
@@ -312,7 +320,9 @@
     var images = now.images
     var shot = images[picked.shot] || images[0]
     if (img && shot) {
-      img.src = shot.src
+      /* the detail page shows the whole photograph (the card crop cuts the edges);
+         phones keep the lighter crop so the page stays quick on mobile data */
+      img.src = (window.innerWidth >= 900 && shot.large) ? shot.large : shot.src
       img.alt = shot.alt || (picked.view.title + ' ' + now.group.size + ' ' + now.variant.lamps)
     }
     var spec = document.querySelector('.dp-spec')
@@ -628,6 +638,80 @@
       else if (e.key === '-') setZoom(viewer.zoom / 1.5)
       else if (e.key === '0') resetZoom()
     })
+  }
+
+  /* the pieces shown under this one: its own family first, then anything else that is
+     on display, never the piece you are looking at */
+  function picksFor(view, data) {
+    const all = (view.type === 'project' ? data.projects : data.products) || []
+    const current = view.item || {}
+    const mine = (current.groupIds && current.groupIds.length)
+      ? current.groupIds
+      : (current.groupId ? [current.groupId] : [])
+
+    const sameFamily = all.filter(function (p) {
+      if (p.id === current.id) return false
+      if (!mine.length) return false
+      const ids = (p.groupIds && p.groupIds.length) ? p.groupIds : (p.groupId ? [p.groupId] : [])
+      return ids.some(function (g) { return mine.indexOf(g) >= 0 })
+    })
+    const rest = all.filter(function (p) {
+      return p.id !== current.id && sameFamily.indexOf(p) < 0
+    })
+    return sameFamily.concat(rest).slice(0, 4)
+  }
+
+  /* the strip lives after the grid: it scrolls normally while the copy stays sticky */
+  function mountRecommendations() {
+    var old = document.getElementById('dp-rec')
+    if (old) old.remove()
+    var box = document.createElement('section')
+    box.className = 'dp-rec'
+    box.id = 'dp-rec'
+    box.hidden = true
+    box.setAttribute('aria-label', COPY.more)
+    main.after(box)
+  }
+
+  function paintRecommendations(view) {
+    var data = window.NCL_SITE_DATA
+    var box = document.getElementById('dp-rec')
+    if (!data || !box) return
+    var items = picksFor(view, data)
+    if (items.length < 2) { box.hidden = true; return }
+    box.hidden = false
+
+    var group = (view.item && (view.item.groupIds || [])[0]) || ''
+    var groupTitle = ((data.groups || []).find(function (g) { return g.id === group }) || {}).title || ''
+    var allHref = view.type === 'project' ? 'projects.html' : ('collection.html' + (groupTitle ? '#' + group : ''))
+
+    box.innerHTML =
+      '<div class="dp-rec-head">' +
+        '<h2 class="dp-rec-title">' + esc(COPY.more) +
+          (groupTitle ? '<span>' + esc(groupTitle) + '</span>' : '') +
+        '</h2>' +
+        '<a class="dp-rec-all" href="' + esc(allHref) + '"><span>' + esc(COPY.viewAll) + '</span>' +
+          '<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M0 6h21M16 1l5 5-5 5"/></svg></a>' +
+      '</div>' +
+      '<div class="dp-rec-grid">' +
+        items.map(function (p) {
+          var href = view.type === 'project'
+            ? 'project.html?id=' + encodeURIComponent(p.id)
+            : 'product.html?id=' + encodeURIComponent(p.id)
+          var image = p.image || ''
+          if (!image && p.variants && p.variants.length) {
+            var v = p.variants[0]
+            image = (v.images.find(function (im) { return im && im.src }) || {}).src || ''
+          }
+          var name = p.model || p.name || ''
+          var spec = (view.type === 'project' ? p.line : p.spec) || ''
+          return '<a class="dp-rec-card" href="' + esc(href) + '">' +
+            '<figure><img src="' + esc(image) + '" alt="' + esc(p.alt || name) + '" loading="lazy" decoding="async"></figure>' +
+            '<span class="dp-rec-name">' + esc(name) + '</span>' +
+            '<span class="dp-rec-spec">' + esc(spec) + '</span>' +
+          '</a>'
+        }).join('') +
+      '</div>'
   }
 
   function missing() {

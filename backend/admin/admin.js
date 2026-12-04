@@ -331,12 +331,14 @@ async function prepareImageSet(file, profile) {
   const name = file.name.replace(/\.[^.]+$/, '')
   const main = await drawTo(bitmap, box, spec.width, spec.quality, name)
   if (main) out.main = main
-  if (spec.large && box.sw > spec.width) {
-    /* the crop at full resolution: no downscale, only the WebP encode */
-    const large = await drawTo(bitmap, box, box.sw, spec.largeQuality || 0.9, name + '-large')
+  if (spec.large && (bitmap.width > spec.width || bitmap.height > spec.width)) {
+    /* the whole frame at the resolution it was uploaded — the detail page shows this,
+       so nothing the card crop removed is lost there */
+    const full = { sx: 0, sy: 0, sw: bitmap.width, sh: bitmap.height }
+    const large = await drawTo(bitmap, full, Math.max(bitmap.width, bitmap.height), spec.largeQuality || 0.9, name + '-large')
     if (large) {
       out.large = large
-      out.size = Math.round(box.sw) + '×' + Math.round(box.sh)
+      out.size = bitmap.width + '×' + bitmap.height
     }
   }
   return out
