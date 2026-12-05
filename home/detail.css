@@ -11,12 +11,17 @@
   align-items: start;
   max-width: none;
   margin: 0 auto;
-  padding: calc(var(--nav-h) + clamp(18px, 2.6vh, 34px)) clamp(8px, 1.2vw, 22px) clamp(32px, 5vh, 64px);
+  padding: calc(var(--nav-h) + 18px) clamp(8px, 1.2vw, 22px) 18px;
+  position: relative;
 }
 
 .dp-back {
-  grid-column: 1 / -1;
-  margin-left: clamp(6px, 1vw, 18px);
+  /* floats over the black background of the photograph instead of pushing it down */
+  position: absolute;
+  top: calc(var(--nav-h) + 6px);
+  left: clamp(14px, 1.6vw, 30px);
+  z-index: 3;
+  margin: 0;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -36,13 +41,19 @@
   margin: 0;
   background: #080706;
   border: 1px solid var(--line-soft);
-  /* short enough that the whole piece is on screen as soon as the page opens */
-  height: clamp(360px, calc(100svh - var(--nav-h) - 104px), 760px);
+  /* fills what is left under the nav, so the piece sits in the middle of the view */
+  height: clamp(360px, calc(100svh - var(--nav-h) - 36px), 900px);
+  background: #0a0908;
   aspect-ratio: auto;
   overflow: hidden;
 }
-.dp-media img { width: 100%; height: 100%; object-fit: contain }
-.dp-media { display: grid; place-items: center }
+.dp-media img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;   /* the whole photograph, never stretched, never cropped */
+}
 .dp-media::after {
   content: "";
   position: absolute;

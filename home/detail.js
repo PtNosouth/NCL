@@ -217,6 +217,7 @@
         '</div>' +
       '</div>'
     document.title = view.docTitle
+    matchBackdrop(document.getElementById('dp-img'))
     if (view.type === 'product') paintOptions(view)
     mountRecommendations()
     paintRecommendations(view)
@@ -323,6 +324,7 @@
       /* the detail page shows the whole photograph, at whatever size the screen needs */
       img.src = imageFor(shot, img.clientWidth || window.innerWidth)
       img.alt = shot.alt || (picked.view.title + ' ' + now.group.size + ' ' + now.variant.lamps)
+      matchBackdrop(img)
     }
     var spec = document.querySelector('.dp-spec')
     if (spec) {
@@ -357,6 +359,34 @@
   }
 
   /* the viewer pages through the photographs of the current variant */
+  /* the photograph is letterboxed (never stretched, never cropped): paint the frame with
+     the colour of the photograph itself so the bars are invisible */
+  function matchBackdrop(img) {
+    if (!img) return
+    var figure = img.closest('.dp-media')
+    if (!figure) return
+    var pick = function () {
+      try {
+        /* the bars touch the outer 1% of the photograph: average exactly that sliver,
+           so the frame reads as the same black the picture sits on */
+        var strip = Math.max(1, Math.round(img.naturalWidth * 0.01))
+        var canvas = document.createElement('canvas')
+        canvas.width = 2
+        canvas.height = 1
+        var ctx = canvas.getContext('2d')
+        ctx.drawImage(img, 0, 0, strip, img.naturalHeight, 0, 0, 1, 1)
+        ctx.drawImage(img, img.naturalWidth - strip, 0, strip, img.naturalHeight, 1, 0, 1, 1)
+        var data = ctx.getImageData(0, 0, 2, 1).data
+        var r = Math.round((data[0] + data[4]) / 2)
+        var g = Math.round((data[1] + data[5]) / 2)
+        var b = Math.round((data[2] + data[6]) / 2)
+        figure.style.background = 'rgb(' + r + ',' + g + ',' + b + ')'
+      } catch (e) { /* a blocked canvas just keeps the default black */ }
+    }
+    if (img.complete && img.naturalWidth) pick()
+    else img.addEventListener('load', pick, { once: true })
+  }
+
   /* the image to show at this size: a phone at dpr 2-3 needs ~1300-1600 px, a desktop
      at 1x is happy with the 1000 px card crop, and zoom always wants the original */
   function imageFor(shot, boxWidth) {
