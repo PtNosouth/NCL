@@ -135,9 +135,11 @@
 .dp-missing p { margin: 0 0 22px; color: var(--dim) }
 
 @media (max-width: 900px) {
-  .dp { grid-template-columns: 1fr; gap: 22px }
+  .dp { grid-template-columns: 1fr; gap: 18px }
   .dp-copy { position: static }
-  .dp-media { aspect-ratio: 1 / 1.1 }
+  /* width comes from the column, the height is capped below: an aspect ratio here would
+     push the box wider than the screen */
+  .dp-media { aspect-ratio: auto; width: 100% }
   .dp-note { font-size: 14px }
 }
 

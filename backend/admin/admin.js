@@ -323,7 +323,7 @@ function drawTo(bitmap, box, width, quality, name) {
 /* returns { main, large }; `large` is null unless the profile keeps the uploaded size */
 async function prepareImageSet(file, profile) {
   const spec = PROFILES[profile] || PROFILES.image
-  const out = { main: file, large: null, size: 0 }
+  const out = { main: file, medium: null, large: null, size: 0 }
   if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') return out
   let bitmap
   try { bitmap = await createImageBitmap(file) } catch { return out }
@@ -331,11 +331,21 @@ async function prepareImageSet(file, profile) {
   const name = file.name.replace(/\.[^.]+$/, '')
   const main = await drawTo(bitmap, box, spec.width, spec.quality, name)
   if (main) out.main = main
+
   if (spec.large && (bitmap.width > spec.width || bitmap.height > spec.width)) {
     /* the whole frame at the resolution it was uploaded — the detail page shows this,
        so nothing the card crop removed is lost there */
     const full = { sx: 0, sy: 0, sw: bitmap.width, sh: bitmap.height }
-    const large = await drawTo(bitmap, full, Math.max(bitmap.width, bitmap.height), spec.largeQuality || 0.9, name + '-large')
+    const longSide = Math.max(bitmap.width, bitmap.height)
+
+    /* a middle copy: a phone at dpr 2-3 needs ~1200-1600 px, not the full file */
+    const midWidth = spec.mediumWidth || 1600
+    if (longSide > midWidth) {
+      const medium = await drawTo(bitmap, full, midWidth, 0.85, name + '-medium')
+      if (medium) out.medium = medium
+    }
+
+    const large = await drawTo(bitmap, full, longSide, spec.largeQuality || 0.9, name + '-large')
     if (large) {
       out.large = large
       out.size = bitmap.width + '×' + bitmap.height
@@ -359,15 +369,17 @@ async function putFile(file, kind) {
 
 /* returns { url, large } — large is '' when this kind of image has no second copy */
 async function uploadFile(file, kind, profile) {
-  if (kind === 'video') return { url: await putFile(file, kind), large: '' }
+  if (kind === 'video') return { url: await putFile(file, kind), medium: '', large: '' }
   const set = await prepareImageSet(file, profile || 'image')
   const url = await putFile(set.main, kind)
+  let medium = ''
+  if (set.medium) medium = await putFile(set.medium, kind)
   let large = ''
   if (set.large) {
     toast('上传原尺寸副本… (' + set.size + ')')
     large = await putFile(set.large, kind)
   }
-  return { url, large }
+  return { url, medium, large }
 }
 
 function uploader(kind, onDone, profile) {
@@ -378,8 +390,8 @@ function uploader(kind, onDone, profile) {
     toast('处理并上传中… ' + file.name)
     try {
       const out = await uploadFile(file, kind, profile)
-      toast(out.large ? '已上传（含原尺寸副本）' : '已上传')
-      onDone(out.url, out.large)
+      toast(out.large ? '已上传（含 1600px 与原件）' : '已上传')
+      onDone(out.url, out.large, out.medium)
     } catch (err) { toast(err.message, true) }
     input.value = ''
   })
@@ -1213,8 +1225,8 @@ function collectionModule(root, cfg) {
     /* the photographs of one lamp count: a grid inside a modal, so a card stays small */
     function openImages(variant) {
       const grid = el('div', { class: 'lamp-images' })
-      const file = uploader('image', (url, large) => {
-        variant.images.push({ src: url, large: large || '', alt: '' })
+      const file = uploader('image', (url, large, medium) => {
+        variant.images.push({ src: url, medium: medium || '', large: large || '', alt: '' })
         paintGrid()
       }, 'product')
 

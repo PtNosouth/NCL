@@ -161,7 +161,7 @@
       lead: '',
       note: 'Made to order in Guangdong. Send the room and the ceiling height — we answer with a dimensioned drawing and a price, usually within two working days.',
       image: first && first.variants[0].images.length
-        ? (first.variants[0].images[0].large || first.variants[0].images[0].src)
+        ? imageFor(first.variants[0].images[0], window.innerWidth >= 900 ? window.innerWidth * 0.7 : window.innerWidth)
         : firstImage(item),
       alt: item.alt || item.model || '',
       tags: groupTags(data, ids),
@@ -320,9 +320,8 @@
     var images = now.images
     var shot = images[picked.shot] || images[0]
     if (img && shot) {
-      /* the detail page shows the whole photograph (the card crop cuts the edges);
-         phones keep the lighter crop so the page stays quick on mobile data */
-      img.src = (window.innerWidth >= 900 && shot.large) ? shot.large : shot.src
+      /* the detail page shows the whole photograph, at whatever size the screen needs */
+      img.src = imageFor(shot, img.clientWidth || window.innerWidth)
       img.alt = shot.alt || (picked.view.title + ' ' + now.group.size + ' ' + now.variant.lamps)
     }
     var spec = document.querySelector('.dp-spec')
@@ -358,6 +357,17 @@
   }
 
   /* the viewer pages through the photographs of the current variant */
+  /* the image to show at this size: a phone at dpr 2-3 needs ~1300-1600 px, a desktop
+     at 1x is happy with the 1000 px card crop, and zoom always wants the original */
+  function imageFor(shot, boxWidth) {
+    var dpr = window.devicePixelRatio || 1
+    var need = Math.max(boxWidth || 0, 320) * dpr
+    if (need > 1700 && shot.large) return shot.large
+    if (need > 1000 && shot.medium) return shot.medium
+    if (need > 1000 && shot.large) return shot.large
+    return shot.src
+  }
+
   /* the viewer opens the full-resolution copy when the upload kept one */
   function viewerSource(image) {
     return {

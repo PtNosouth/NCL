@@ -416,8 +416,9 @@ function cleanProduct(p, prev) {
     const images = (Array.isArray(item.images) ? item.images : [])
       .map((im) => {
         const src = str(typeof im === 'string' ? im : im && im.src, 300)
+        const medium = str(im && im.medium, 300)
         const large = str(im && im.large, 300)
-        return src ? { src, large, alt: str(im && im.alt, 200) } : null
+        return src ? { src, medium, large, alt: str(im && im.alt, 200) } : null
       })
       .filter(Boolean)
       .slice(0, 12)

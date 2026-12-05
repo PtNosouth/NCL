@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS variant_images (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   variant_id TEXT NOT NULL REFERENCES product_variants(id) ON DELETE CASCADE,
   src        TEXT,
+  medium     TEXT,
   large      TEXT,
   alt        TEXT,
   sort       INTEGER NOT NULL DEFAULT 0
@@ -198,9 +199,11 @@ function ensureColumns(db) {
     }
   }
   const imageCols = db.prepare('PRAGMA table_info(variant_images)').all().map((c) => c.name)
-  if (!imageCols.includes('large')) {
-    db.exec('ALTER TABLE variant_images ADD COLUMN large TEXT')
-    console.log('[db] added variant_images.large')
+  for (const name of ['medium', 'large']) {
+    if (!imageCols.includes(name)) {
+      db.exec('ALTER TABLE variant_images ADD COLUMN ' + name + ' TEXT')
+      console.log('[db] added variant_images.' + name)
+    }
   }
 }
 
@@ -280,7 +283,7 @@ function readAll(db) {
   for (const img of db.prepare('SELECT * FROM variant_images ORDER BY variant_id, sort').all()) {
     for (const list of variantsByProduct.values()) {
       const hit = list.find((v) => v.id === img.variant_id)
-      if (hit) { hit.images.push({ src: img.src || '', large: img.large || '', alt: img.alt || '' }); break }
+      if (hit) { hit.images.push({ src: img.src || '', medium: img.medium || '', large: img.large || '', alt: img.alt || '' }); break }
     }
   }
 
@@ -425,8 +428,8 @@ function replaceAll(db, content) {
         run('INSERT INTO product_variants (id, product_id, size, diameter, height, lamps, sort) VALUES (?, ?, ?, ?, ?, ?, ?)',
           vid, p.id, v.size || '', v.diameter || '', v.height || '', v.lamps || '', vi)
         ;(v.images || []).forEach((img, ii) => {
-          run('INSERT INTO variant_images (variant_id, src, large, alt, sort) VALUES (?, ?, ?, ?, ?)',
-            vid, img.src || '', img.large || '', img.alt || '', ii)
+          run('INSERT INTO variant_images (variant_id, src, medium, large, alt, sort) VALUES (?, ?, ?, ?, ?, ?)',
+            vid, img.src || '', img.medium || '', img.large || '', img.alt || '', ii)
         })
       })
     }
