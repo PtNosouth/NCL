@@ -7,21 +7,24 @@
   /* the photograph takes most of the width and reaches for both edges; the copy sits
      in a narrow column against the right edge */
   grid-template-columns: minmax(0, 1.62fr) minmax(292px, .58fr);
-  gap: clamp(18px, 2.4vw, 40px);
+  /* row 1 is the back link, row 2 is the piece: the photograph then absorbs whatever
+     height is left, so the margins above and below stay even at any window size */
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: clamp(18px, 2.4vw, 40px);
+  row-gap: clamp(10px, 1.4vh, 16px);
   align-items: start;
+  min-height: 100svh;
   max-width: none;
   margin: 0 auto;
-  padding: calc(var(--nav-h) + 18px) clamp(8px, 1.2vw, 22px) 18px;
+  padding: calc(var(--nav-h) + clamp(12px, 1.8vh, 20px)) clamp(8px, 1.2vw, 22px) clamp(28px, 4vh, 48px);
   position: relative;
 }
 
 .dp-back {
-  /* floats over the black background of the photograph instead of pushing it down */
-  position: absolute;
-  top: calc(var(--nav-h) + 6px);
-  left: clamp(14px, 1.6vw, 30px);
-  z-index: 3;
+  grid-column: 1 / -1;
+  align-self: center;
   margin: 0;
+  padding: 0 2px;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -41,8 +44,11 @@
   margin: 0;
   background: #080706;
   border: 1px solid var(--line-soft);
-  /* fills what is left under the nav, so the piece sits in the middle of the view */
-  height: clamp(360px, calc(100svh - var(--nav-h) - 36px), 900px);
+  /* the row gives it the height; the caps keep it sane on very short or very tall windows */
+  height: 100%;
+  min-height: 340px;
+  max-height: 1180px;
+  align-self: stretch;
   background: #0a0908;
   aspect-ratio: auto;
   overflow: hidden;
@@ -146,7 +152,15 @@
 .dp-missing p { margin: 0 0 22px; color: var(--dim) }
 
 @media (max-width: 900px) {
-  .dp { grid-template-columns: 1fr; gap: 18px }
+  .dp {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto;
+    min-height: 0;
+    gap: 16px;
+    padding-top: calc(var(--nav-h) + 16px);
+    padding-bottom: clamp(24px, 4vh, 40px);
+  }
+  .dp-media { height: clamp(300px, 62svh, 520px); max-height: none }
   .dp-copy { position: static }
   /* width comes from the column, the height is capped below: an aspect ratio here would
      push the box wider than the screen */
